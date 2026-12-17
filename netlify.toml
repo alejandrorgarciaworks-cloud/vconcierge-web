@@ -1,9 +1,7 @@
 # Netlify publica la carpeta web/ tal cual: no hay paso de compilación.
-# Si en un cambio solo se toca la app (carpeta app/) o codemagic.yaml, Netlify no vuelve a publicar.
 [build]
   publish = "web"
   command = ""
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- web netlify netlify.toml"
 
 [build.processing]
   skip_processing = true
