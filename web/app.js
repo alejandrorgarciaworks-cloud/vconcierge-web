@@ -251,10 +251,15 @@ const collStyle = c => hexOk(c?.color) ? ` style="--hc:${c.color}${lumOk(c.color
 const collLogo = (c, cls = 'clogo') => c?.logo ? `<img class="${cls}" src="${esc(pubUrl('org-logos', c.logo))}" alt="" loading="lazy">` : '';
 const inColl = s => !!S.coll && !!s && (s.provider_id === S.coll.provider_id || (S.coll.services || []).includes(s.id));
 const collOnly = () => !!S.coll && S.coll.scope !== 'own_plus' && !S.forClient;
+// Suplemento del hotel (17 dic): en su colección privada, el hotel puede subir el precio de los servicios del catálogo de V Concierge
+// (hasta el 60 %). El huésped ve siempre el precio final; la base de datos aplica el mismo suplemento al reservar.
+const mkPct = s => { const c = S.coll; if (!c || S.forClient || !s || s.provider_id === c.provider_id) return 0; const v = (c.markups || {})[s.id] ?? c.markup ?? 0; return Math.min(60, Math.max(0, Number(v) || 0)); };
+const mkUp = (v, s) => { const p = mkPct(s); return p && v != null ? Math.round(Number(v) * (100 + p)) / 100 : v; };
+const mkSvc = s => mkPct(s) ? { ...s, price_from: mkUp(s.price_from, s), extras: Array.isArray(s.extras) ? s.extras.map(e => e && e.price ? { ...e, price: mkUp(e.price, s) } : e) : s.extras } : s;
 function collView(all) {
   if (!S.coll || S.forClient) return all;
-  const mine = all.filter(inColl).map(s => ({ ...s, _coll: true }));
-  return collOnly() ? mine : mine.concat(all.filter(s => !inColl(s)));
+  const mine = all.filter(inColl).map(s => mkSvc({ ...s, _coll: true }));
+  return collOnly() ? mine : mine.concat(all.filter(s => !inColl(s)).map(mkSvc));
 }
 async function loadCatalog(force) {
   if (S.catalog && !force) return collView(S.catalog);
@@ -805,7 +810,9 @@ async function viewService(id, seq) {
       const d = dates(); if (!d) { $('#quote').textContent = range ? 'Elige llegada y salida.' : 'Elige fecha y hora.'; return; }
       if (hours && !inHours($('#t0').value)) { $('#quote').innerHTML = `<span class="err">Hora fuera del horario del servicio (${hours[0]} – ${hours[1]})</span>`; return; }
       try {
-        const [r] = await q(sb.rpc('quote_booking', { p_service_id: s.id, p_starts_at: d[0].toISOString(), p_ends_at: d[1].toISOString(), p_guests: Number($('#gs').value) || 1, p_extras: chosen() }));
+        const [r0] = await q(sb.rpc('quote_booking', { p_service_id: s.id, p_starts_at: d[0].toISOString(), p_ends_at: d[1].toISOString(), p_guests: Number($('#gs').value) || 1, p_extras: chosen() }));
+        const mp = forId() ? 0 : mkPct(s), mu = v => mp ? Math.round(Number(v) * (100 + mp)) / 100 : v;
+        const r = mp ? { ...r0, unit_price: mu(r0.unit_price), extras_total: mu(r0.extras_total), total: mu(r0.total) } : r0;
         $('#quote').innerHTML = s.price_unit === 'free' ? '<div class="tot big"><span>Reserva</span><span>Sin coste</span></div>' :
           `<div class="tot"><span>${eur(r.unit_price)} × ${Number(r.quantity)} ${esc(uq(s.price_unit, r.quantity))}</span><span>${eur(r.unit_price * r.quantity)}</span></div>
            ${Number(r.extras_total) ? `<div class="tot"><span>Extras</span><span>${eur(r.extras_total)}</span></div>` : ''}
@@ -1160,9 +1167,11 @@ async function viewCart(seq) {
     q(sb.from('cart_items').select('*').order('starts_at')),
     q(sb.from('trips').select('*').eq('client_id', S.user.id).eq('kind', 'cart').in('status', ['pending', 'awaiting_payment']).order('created_at', { ascending: false }))]);
   const svcs = its.length ? await q(sb.from('services').select(SVC_COLS).in('id', [...new Set(its.map(i => i.service_id))])) : [];
-  const quotes = await Promise.all(its.map(async i => { try { return (await q(sb.rpc('quote_booking', { p_service_id: i.service_id, p_starts_at: i.starts_at, p_ends_at: i.ends_at, p_guests: i.guests, p_extras: i.extras })))[0]; } catch (e) { return { err: e.message }; } }));
+  const quotes0 = await Promise.all(its.map(async i => { try { return (await q(sb.rpc('quote_booking', { p_service_id: i.service_id, p_starts_at: i.starts_at, p_ends_at: i.ends_at, p_guests: i.guests, p_extras: i.extras })))[0]; } catch (e) { return { err: e.message }; } }));
   if (seq !== renderSeq) return;
   const sv = id => svcs.find(x => x.id === id);
+  // Suplemento del hotel en la colección privada (17 dic): el precio del carrito es el mismo que se cobrará
+  const quotes = quotes0.map((r, k) => { const p = r && !r.err ? mkPct(sv(its[k].service_id)) : 0; return p ? { ...r, unit_price: Math.round(r.unit_price * (100 + p)) / 100, extras_total: Math.round(r.extras_total * (100 + p)) / 100, total: Math.round(r.total * (100 + p)) / 100 } : r; });
   const total = quotes.reduce((a, r) => a + (r && !r.err ? Number(r.total) : 0), 0);
   const bad = quotes.some(r => !r || r.err);
   const range = i => { const u = sv(i.service_id)?.price_unit; return ['night', 'day'].includes(u) ? `${fdate(i.starts_at)} – ${fdate(i.ends_at)}` : fdt(i.starts_at); };
@@ -1625,6 +1634,10 @@ async function viewBooking(id, seq) {
     && (await q(sb.rpc('pay_gateway')).catch(() => 'stripe')) !== 'redsys';
   if (seq !== renderSeq) return;
   const compName = b.company_id ? (S.orgs.find(o => o.id === b.company_id)?.trade_name || '') : '';
+  // Suplemento del hotel (17 dic): el proveedor ve su precio sin el suplemento; la empresa y la plataforma lo ven aparte
+  const mkA = Number(b.hotel_markup) || 0, mkSee = mkA > 0 && !mine && (adm || !!compName);
+  const pf = mkA > 0 && prov && !adm && !mine ? 1 + Number(b.hotel_markup_pct) / 100 : 1;
+  const pb = pf > 1 ? { ...b, unit_price: Math.round(b.unit_price / pf * 100) / 100, extras_total: Math.round(b.extras_total / pf * 100) / 100, total: Number(b.commission_amount) + Number(b.provider_amount) } : b;
   const acts = [];
   if (prov && b.status === 'requested') acts.push(['awaiting_payment', 'Aceptar reserva', ''], ['cancelled', 'Rechazar', 'bad']);
   if (prov && b.status === 'awaiting_payment') acts.push(['cancelled', 'Cancelar', 'bad']);
@@ -1664,15 +1677,17 @@ async function viewBooking(id, seq) {
       <div class="tot"><span>Fechas</span><span>${esc(fdt(b.starts_at))} – ${esc(fdt(b.ends_at))}</span></div>
       <div class="tot"><span>Personas</span><span>${b.guests}</span></div>
       ${b.trip_id && !prov && !adm ? `<div class="tot"><span>Importe</span><span>Incluido en el total del viaje</span></div>` : `
-      <div class="tot"><span>${eur(b.unit_price)} × ${Number(b.quantity)} ${esc(uq(b.price_unit, b.quantity))}</span><span>${eur(b.unit_price * b.quantity)}</span></div>
-      ${Number(b.extras_total) ? `<div class="tot"><span>Extras</span><span>${eur(b.extras_total)}</span></div>` : ''}
+      <div class="tot"><span>${eur(pb.unit_price)} × ${Number(b.quantity)} ${esc(uq(b.price_unit, b.quantity))}</span><span>${eur(pb.unit_price * b.quantity)}</span></div>
+      ${Number(pb.extras_total) ? `<div class="tot"><span>Extras</span><span>${eur(pb.extras_total)}</span></div>` : ''}
       ${Number(b.discount_amount) ? `<div class="tot"><span>Descuento${b.promo_code ? ' (código ' + esc(b.promo_code) + ')' : ''}</span><span>−${eur(b.discount_amount)}</span></div>` : ''}
-      <div class="tot big"><span>Total</span><span>${eur(b.total)}</span></div>`}
+      <div class="tot big"><span>Total</span><span>${eur(pb.total)}</span></div>
+      ${mkSee ? `<div class="tot"><span>Incluye suplemento de ${esc(compName || 'la empresa')} (${Number(b.hotel_markup_pct)} %)</span><span>${eur(mkA)}</span></div>` : ''}`}
       ${Number(b.credit_used) ? `<div class="tot"><span>Pagado con saldo V Concierge</span><span>−${eur(b.credit_used)}</span></div>${b.status === 'awaiting_payment' ? `<div class="tot"><span>Pendiente</span><span>${eur(Math.max(0, due))}</span></div>` : ''}` : ''}
       <div class="tot"><span>Política de cancelación</span><span>${esc(POL[b.cancel_policy || 'standard'])}</span></div>
       ${['cancelled', 'refunded'].includes(b.status) && b.refund_amount != null ? `
         ${Number(b.cancel_fee) ? `<div class="tot"><span>Gastos de cancelación (${Number(b.cancel_fee_pct)} %)</span><span>${eur(b.cancel_fee)}</span></div>` : ''}
         ${Number(b.cancel_fee) && (prov || adm) && !mine ? `<div class="tot"><span>Gastos para el proveedor</span><span>${eur(b.fee_provider)}</span></div>` : ''}
+        ${Number(b.fee_hotel) && mkSee ? `<div class="tot"><span>Gastos para ${esc(compName || 'la empresa')} (suplemento)</span><span>${eur(b.fee_hotel)}</span></div>` : ''}
         ${Number(b.cancel_fee_platform) && adm && !mine ? `<div class="tot"><span>Gastos para V Concierge</span><span>${eur(b.cancel_fee_platform)}</span></div>` : ''}
         <div class="tot"><span>Devolución</span><span>${eur(b.refund_amount)}</span></div>
         ${cardDue > 0 ? `<div class="tot"><span>Reembolso a la tarjeta</span><span>${eur(cardDue)} · ${b.refund_done_at ? `<span>Hecho</span> ${esc(fdate(b.refund_done_at))}` : '<span>Pendiente</span>'}</span></div>` : ''}
@@ -1914,9 +1929,9 @@ async function viewPanel(tab, arg, seq) {
     const pend = bks.filter(b => b.status === 'requested').length;
     app.innerHTML = head + `<div class="kpis">
       <div class="kpi"><b>${pend}</b>por confirmar</div><div class="kpi"><b>${bks.filter(b => ['awaiting_payment', 'paid'].includes(b.status)).length}</b>confirmadas en curso</div>
-      <div class="kpi"><b>${eur(sum('total'))}</b>vendido (pagado)</div><div class="kpi"><b>${eur(sum('provider_amount'))}</b>para tu empresa</div></div>
+      <div class="kpi"><b>${eur(sum('total') - sum('hotel_markup'))}</b>vendido (pagado)</div><div class="kpi"><b>${eur(sum('provider_amount'))}</b>para tu empresa</div></div>
       ${bks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Referencia</th><th>Servicio</th><th>Fecha</th><th>Cliente</th><th>Estado</th><th class="n">Total</th><th class="n">Para ti</th><th class="n">Acciones</th></tr></thead><tbody>
-      ${bks.map(b => `<tr><td><a href="#/r/${esc(b.id)}">${esc(b.ref)}</a></td><td>${esc(svcs.find(s => s.id === b.service_id)?.title_es)}</td><td>${esc(fdt(b.starts_at))}</td><td>${esc(b.client_name)}</td><td>${st(b.status, BST)}</td><td class="n">${eur(b.total)}</td><td class="n">${eur(b.provider_amount)}</td>${bookActCell(b, 'provider')}</tr>`).join('')}
+      ${bks.map(b => `<tr><td><a href="#/r/${esc(b.id)}">${esc(b.ref)}</a></td><td>${esc(svcs.find(s => s.id === b.service_id)?.title_es)}</td><td>${esc(fdt(b.starts_at))}</td><td>${esc(b.client_name)}</td><td>${st(b.status, BST)}</td><td class="n">${eur(Number(b.total) - Number(b.hotel_markup || 0))}</td><td class="n">${eur(b.provider_amount)}</td>${bookActCell(b, 'provider')}</tr>`).join('')}
       </tbody></table></div>` : '<p class="mut">Todavía no tienes reservas.</p>'}`;
     bindBookActs('provider');
   } else if (tab === 'servicios') {
@@ -2156,7 +2171,7 @@ async function serviceEditor(org, id, head, seq) {
 // El registro solo se añade: nadie puede cambiarlo ni borrarlo (base de datos).
 const ACT_T = { org_collections: 'Colección privada', collection_services: 'Servicio de la colección', services: 'Servicio', bookings: 'Reserva', requests: 'Solicitud', invoices: 'Factura', organizations: 'Datos de la empresa', organization_private: 'Condiciones de la empresa', user_roles: 'Permisos', organization_members: 'Equipo', last_minute_offers: 'Oferta last minute', memberships: 'Membresía', member_credit: 'Saldo de cliente', concierges: 'Concierge', client_concierge: 'Concierge asignado', promo_codes: 'Código promocional', concierge_messages: 'Mensaje del concierge', payouts: 'Liquidación', events: 'Evento', ticket_orders: 'Pedido de entradas', ticket_types: 'Tipo de entrada', support_tickets: 'Soporte', sales_reps: 'Comercial', crm_contracts: 'Contrato', crm_accounts: 'Cuenta comercial', employees: 'Empleado', leave_requests: 'Ausencia', expenses: 'Gasto', reviews: 'Opinión', review_reports: 'Denuncia de opinión', booking_handover: 'Entrega o devolución', trips: 'Viaje', proposals: 'Propuesta', office_threads: 'Conversación', billing_settings: 'Facturación', service_media: 'Foto', service_prices: 'Precio por temporada', availability_blocks: 'Bloqueo de calendario', company_clients: 'Cliente', org_invites: 'Invitación', booking_documents: 'Documento de reserva', auth: 'Acceso' };
 const ACT_A = { insert: 'Creó', update: 'Cambió', delete: 'Borró', login: 'Entró en la web' };
-const ACT_F = { status: 'estado', price: 'precio', price_from: 'precio', total: 'total', title_es: 'título', title_en: 'título en inglés', description_es: 'descripción', description_en: 'descripción en inglés', starts_at: 'fecha', ends_at: 'fecha de fin', starts_on: 'desde', ends_on: 'hasta', guests: 'personas', notes: 'notas', extras: 'extras', capacity: 'capacidad', cancel_policy: 'cancelación', commission_pct: 'comisión', member_role: 'rol', email: 'email', phone: 'teléfono', name: 'nombre', surname: 'apellidos', label: 'nombre', reason: 'motivo', reply: 'respuesta', featured: 'destacado', trade_name: 'nombre comercial', legal_name: 'razón social', tax_id: 'NIF', address: 'dirección', iban: 'IBAN', deposit_amount: 'fianza', storage_path: 'archivo', sort: 'orden', quantity: 'cantidad', room: 'habitación', reference: 'referencia', paid_at: 'pago', cancelled_at: 'cancelación', refund_amount: 'reembolso' };
+const ACT_F = { status: 'estado', price: 'precio', price_from: 'precio', total: 'total', title_es: 'título', title_en: 'título en inglés', description_es: 'descripción', description_en: 'descripción en inglés', starts_at: 'fecha', ends_at: 'fecha de fin', starts_on: 'desde', ends_on: 'hasta', guests: 'personas', notes: 'notas', extras: 'extras', capacity: 'capacidad', cancel_policy: 'cancelación', commission_pct: 'comisión', markup_pct: 'suplemento', hotel_markup: 'suplemento', member_role: 'rol', email: 'email', phone: 'teléfono', name: 'nombre', surname: 'apellidos', label: 'nombre', reason: 'motivo', reply: 'respuesta', featured: 'destacado', trade_name: 'nombre comercial', legal_name: 'razón social', tax_id: 'NIF', address: 'dirección', iban: 'IBAN', deposit_amount: 'fianza', storage_path: 'archivo', sort: 'orden', quantity: 'cantidad', room: 'habitación', reference: 'referencia', paid_at: 'pago', cancelled_at: 'cancelación', refund_amount: 'reembolso' };
 const actDevice = () => { const u = navigator.userAgent;
   const b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'Navegador';
   const o = /iPhone|iPad/.test(u) ? 'iPhone o iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
@@ -3850,7 +3865,7 @@ async function viewConciergePortal(tab, seq) {
 // ===== Panel de empresa (agencias, hoteles y empresas que reservan para sus clientes) =====
 // ----- Panel de empresa: colección privada (17 dic) -----
 async function companyCollection(org, coll, collOn, cmgr, head, seq) {
-  const [list, sel, fees] = await Promise.all([loadCatalog(), q(sb.from('collection_services').select('service_id,created_at').eq('org_id', org.id)),
+  const [list, sel, fees] = await Promise.all([loadCatalog(), q(sb.from('collection_services').select('service_id,created_at,markup_pct').eq('org_id', org.id)),
     q(sb.from('collection_fees').select('*').eq('org_id', org.id).order('month', { ascending: false })).catch(() => [])]);
   const finv = fees.some(f => f.invoice_id) ? await q(sb.from('invoices').select('*').in('id', fees.filter(f => f.invoice_id).map(f => f.invoice_id))).catch(() => []) : [];
   if (seq !== renderSeq) return;
@@ -3872,7 +3887,11 @@ async function companyCollection(org, coll, collOn, cmgr, head, seq) {
       : own.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Precio</th></tr></thead><tbody>${own.map(s => row(s) + '</tr>').join('')}</tbody></table></div><p class="small"><a href="#/panel/servicios">Gestionar mis servicios</a></p>`
       : `<p class="mut">No tienes servicios publicados todavía. <a href="#/panel/servicios">Publicar un servicio</a></p>`}
     <h2>Del catálogo de V Concierge</h2>
-    ${picked.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Precio</th><th></th></tr></thead><tbody>${picked.map(s => row(s) + `<td class="n">${cmgr ? `<button class="btn ghost sm" data-crm="${esc(s.id)}">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">Aún no has añadido servicios del catálogo.</p>'}
+    <div class="box" style="max-width:760px;margin-bottom:16px"><h3 style="margin-top:0">Suplemento del hotel</h3>
+      <p class="small" style="margin:4px 0 10px">Puedes cobrar a tus clientes un suplemento sobre el precio de los servicios del catálogo de V Concierge, hasta el 60 %. Tus clientes ven siempre el precio final, con el suplemento incluido. V Concierge lo cobra con la reserva y te lo liquida cada mes, aparte de tu comisión de colaborador. No se aplica a tus propios servicios ni a las ofertas last minute.</p>
+      ${cmgr ? `<div class="row" style="align-items:flex-end"><label style="margin:0">Suplemento general (%)<input id="mk-g" type="number" min="0" max="60" step="0.5" value="${esc(Number(coll.markup_pct || 0))}" style="width:120px;margin:0"></label> <button class="btn sm" type="button" id="mk-s">Guardar</button></div>` : `<p><b>${Number(coll.markup_pct || 0)} %</b> <span class="mut small">general</span></p>`}
+      <p class="mut small" style="margin:8px 0 0">Ejemplo: con un 30 %, un yate de ${eur(1000)} se muestra a tu cliente a ${eur(1300)}; los ${eur(300)} son para el hotel. En cada servicio añadido puedes poner otro porcentaje; si lo dejas vacío, se aplica el general. Si un cliente cancela con gastos, la parte del suplemento que queda en esos gastos también es tuya.</p></div>
+    ${picked.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Precio de V Concierge</th><th>Suplemento %</th><th>Precio para tu cliente</th><th></th></tr></thead><tbody>${picked.map(s => { const own = sel.find(x => x.service_id === s.id)?.markup_pct; const p = Math.min(60, Number(own ?? coll.markup_pct ?? 0)); return row(s) + `<td>${cmgr ? `<input type="number" min="0" max="60" step="0.5" style="width:96px;margin:0" data-mks="${esc(s.id)}" value="${own != null ? esc(Number(own)) : ''}" placeholder="${esc(Number(coll.markup_pct || 0))}" aria-label="Suplemento de ${esc(tl(s))}">` : esc(p) + ' %'}</td><td>${s.price_unit === 'free' ? '—' : `<span>Desde</span> ${eur(Math.round(Number(s.price_from) * (100 + p)) / 100)}`}</td><td class="n">${cmgr ? `<button class="btn ghost sm" data-crm="${esc(s.id)}">Quitar</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="mut">Aún no has añadido servicios del catálogo.</p>'}
     ${cmgr ? `<div class="box" style="margin:16px 0;max-width:900px"><h3 style="margin-top:0">Añadir servicios del catálogo</h3>
       <div class="grid2"><label>Buscar<input id="cs-q" type="search" placeholder="Yate, chófer, mesa VIP…"></label><label>Categoría<select id="cs-c"><option value="">Todas</option>${S.cats.filter(c => all.some(s => s.category_id === c.id)).map(c => `<option value="${esc(c.id)}">${esc(c.name_es)}</option>`).join('')}</select></label></div>
       <div id="cs-r"></div></div>` : ''}
@@ -3935,6 +3954,16 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:20pt
   });
   $('#br-x')?.addEventListener('click', async () => { try { await q(sb.rpc('set_collection_brand', { p_org: org.id, p_color: coll.brand_color, p_logo: null })); toast('Logo quitado'); render(); } catch (er) { fail(er); } });
   $$('input[name="csc"]').forEach(x => x.onchange = async () => { try { await q(sb.rpc('set_collection_scope', { p_org: org.id, p_scope: x.value })); toast('Guardado'); } catch (e) { fail(e); render(); } });
+  if ($('#mk-s')) $('#mk-s').onclick = async () => {
+    const v = Number($('#mk-g').value);
+    if (!(v >= 0 && v <= 60)) return toast('El suplemento va del 0 al 60 %', true);
+    try { await q(sb.rpc('set_collection_markup', { p_org: org.id, p_pct: v })); toast('Suplemento guardado'); render(); } catch (e) { fail(e); }
+  };
+  $$('[data-mks]').forEach(x => x.onchange = async () => {
+    const raw = x.value.trim(), v = raw === '' ? null : Number(raw);
+    if (v != null && !(v >= 0 && v <= 60)) return toast('El suplemento va del 0 al 60 %', true);
+    try { await q(sb.rpc('set_collection_service_markup', { p_org: org.id, p_service: x.dataset.mks, p_pct: v })); toast(v == null ? 'Se aplica el suplemento general' : 'Suplemento guardado'); render(); } catch (e) { fail(e); }
+  });
   $$('[data-crm]').forEach(x => x.onclick = async () => { try { await q(sb.from('collection_services').delete().eq('org_id', org.id).eq('service_id', x.dataset.crm)); toast('Quitado de tu colección'); render(); } catch (e) { fail(e); } });
   $('#cs-cp').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch (e) { $('#cs-l').select(); } };
   const draw = () => {
@@ -3989,7 +4018,8 @@ async function viewCompany(tab, seq) {
   if (tab === 'resumen') {
     app.innerHTML = head + `<div class="kpis"><div class="kpi"><b>${cls.length}</b>clientes</div><div class="kpi"><b>${bks.filter(b => ['requested', 'awaiting_payment', 'paid'].includes(b.status)).length}</b>reservas en curso</div>
       <div class="kpi"><b>${eur(paid.reduce((a, b) => a + Number(b.total), 0))}</b>reservado (pagado)</div><div class="kpi"><b>${eur(paid.reduce((a, b) => a + Number(b.discount_amount || 0), 0))}</b>ahorro para tus clientes</div>
-      <div class="kpi"><b>${eur(paid.reduce((a, b) => a + Number(b.referral_amount || 0), 0))}</b>comisión para tu empresa</div></div>
+      <div class="kpi"><b>${eur(paid.reduce((a, b) => a + Number(b.referral_amount || 0), 0))}</b>comisión para tu empresa</div>
+      ${bks.some(b => Number(b.hotel_markup) || Number(b.fee_hotel)) ? `<div class="kpi"><b>${eur(paid.reduce((a, b) => a + Number(b.hotel_markup || 0), 0) + bks.filter(b => ['cancelled', 'refunded'].includes(b.status)).reduce((a, b) => a + Number(b.fee_hotel || 0), 0))}</b>suplementos de tu colección</div>` : ''}</div>
       <p><a class="btn" href="#/empresa/clientes">Reservar para un cliente</a></p>
       <div class="box feat-box" style="margin-top:24px"><h3 style="margin-top:0"><span class="feat">Destacado</span> ¿Tu empresa también ofrece servicios?</h3>
         <p style="margin:6px 0">Si tu hotel tiene spa, restaurante, traslados o actividades, publícalos en V Concierge y llega a nuestros clientes. Con un anuncio destacado, tu servicio sale el primero del catálogo y de su categoría durante los días que elijas.</p>
@@ -4048,8 +4078,8 @@ async function viewCompany(tab, seq) {
       try { if (v('cc-id')) await q(sb.from('company_clients').update(row).eq('id', v('cc-id'))); else await q(sb.from('company_clients').insert({ ...row, created_by: S.user.id })); toast('Cliente guardado'); render(); } catch (e) { fail(e); }
     };
   } else if (tab === 'reservas') {
-    app.innerHTML = head + (bks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Referencia</th><th>Cliente</th><th>Servicio</th><th>Fecha</th><th>Estado</th><th class="n">Total</th><th class="n">Comisión</th><th class="n">Acciones</th></tr></thead><tbody>
-      ${bks.map(b => `<tr><td><a href="#/r/${esc(b.id)}">${esc(b.ref)}</a></td><td>${esc(b.client_name)}</td><td>${esc(tl(list.find(x => x.id === b.service_id)) || 'Servicio')}</td><td>${esc(fdate(b.starts_at))}</td><td>${st(b.status, BST)}</td><td class="n">${eur(b.total)}</td><td class="n">${eur(b.referral_amount || 0)}</td>${bookActCell(b, 'company')}</tr>`).join('')}
+    app.innerHTML = head + (bks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Referencia</th><th>Cliente</th><th>Servicio</th><th>Fecha</th><th>Estado</th><th class="n">Total</th><th class="n">Comisión</th>${bks.some(b => Number(b.hotel_markup)) ? '<th class="n">Suplemento</th>' : ''}<th class="n">Acciones</th></tr></thead><tbody>
+      ${bks.map(b => `<tr><td><a href="#/r/${esc(b.id)}">${esc(b.ref)}</a></td><td>${esc(b.client_name)}</td><td>${esc(tl(list.find(x => x.id === b.service_id)) || 'Servicio')}</td><td>${esc(fdate(b.starts_at))}</td><td>${st(b.status, BST)}</td><td class="n">${eur(b.total)}</td><td class="n">${eur(b.referral_amount || 0)}</td>${bks.some(x => Number(x.hotel_markup)) ? `<td class="n">${Number(b.hotel_markup) ? eur(['cancelled', 'refunded'].includes(b.status) ? b.fee_hotel || 0 : b.hotel_markup) : ''}</td>` : ''}${bookActCell(b, 'company')}</tr>`).join('')}
       </tbody></table></div>` : '<p class="mut">Todavía no has reservado para tus clientes.</p>');
     bindBookActs('company');
   } else {
@@ -6208,14 +6238,14 @@ async function adminCompanies(head, seq) {
   const [orgs, privs, bks] = await Promise.all([
     q(sb.from('organizations').select('*').eq('kind', 'company').order('created_at', { ascending: false })),
     q(sb.from('organization_private').select('*')),
-    q(sb.from('bookings').select('company_id,status,total,referral_amount,co_referral_org_id,co_referral_amount').not('company_id', 'is', null))]);
+    q(sb.from('bookings').select('company_id,status,total,referral_amount,co_referral_org_id,co_referral_amount,hotel_markup,fee_hotel').not('company_id', 'is', null))]);
   const [colls, provs, fees] = await Promise.all([q(sb.from('org_collections').select('*')).catch(() => []), q(sb.from('organizations').select('id,trade_name,status').eq('kind', 'provider').order('trade_name')),
     q(sb.from('collection_fees').select('*').order('month', { ascending: false }).limit(200)).catch(() => [])]);
   const finv = fees.some(f => f.invoice_id) ? await q(sb.from('invoices').select('*').in('id', fees.filter(f => f.invoice_id).map(f => f.invoice_id))).catch(() => []) : [];
   if (seq !== renderSeq) return;
   const sum = (id, k) => bks.filter(b => b.company_id === id && ['paid', 'completed'].includes(b.status)).reduce((a, b) => a + Number(b[k] || 0), 0);
   app.innerHTML = head + `<p class="mut" style="max-width:720px">Agencias, hoteles y empresas que reservan para sus clientes. El descuento para sus clientes y la comisión de la empresa salen de la comisión de V Concierge: el proveedor cobra lo mismo.</p>
-    ${orgs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Descuento clientes %</th><th>Comisión empresa %</th><th>Reparto</th><th>Rappel colaborador %</th><th class="n">Vendido</th><th class="n">Comisión a pagar</th><th></th></tr></thead><tbody>
+    ${orgs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Descuento clientes %</th><th>Comisión empresa %</th><th>Reparto</th><th>Rappel colaborador %</th><th class="n">Vendido</th><th class="n">Comisión a pagar</th><th class="n">Suplementos a pagar</th><th></th></tr></thead><tbody>
     ${orgs.map(o => { const p = privs.find(x => x.org_id === o.id) || {}; return `<tr><td>${esc(o.trade_name)}<br><span class="mut small">${esc(o.city)}</span></td><td>${esc(p.tax_id)}</td><td>${esc(p.billing_email)} ${esc(p.phone)}</td><td>${st(o.status, OST)}</td>
       <td><input type="number" min="0" max="50" step="0.5" style="width:90px;margin:0" data-cd="${esc(o.id)}" value="${esc(p.client_discount_pct ?? '')}" placeholder="0" aria-label="Descuento de ${esc(o.trade_name)}"></td>
       <td><input type="number" min="0" max="50" step="0.5" style="width:90px;margin:0" data-cr="${esc(o.id)}" value="${esc(p.referral_pct ?? '')}" placeholder="0" aria-label="Comisión de ${esc(o.trade_name)}"></td>
@@ -6223,6 +6253,7 @@ async function adminCompanies(head, seq) {
         ${p.referral_mode === 'thirds' ? `<select style="margin:6px 0 0" data-rp="${esc(o.id)}" aria-label="Concierge externo de ${esc(o.trade_name)}"><option value="">Sin concierge externo</option>${orgs.filter(x => x.id !== o.id).map(x => `<option value="${esc(x.id)}"${p.referral_partner_org === x.id ? ' selected' : ''}>${esc(x.trade_name)}</option>`).join('')}</select>` : ''}</td>
       <td><input type="number" min="0" max="10" step="0.5" style="width:90px;margin:0" data-crap="${esc(o.id)}" value="${esc(p.collab_rappel_pct ?? 2)}" aria-label="Rappel de colaborador de ${esc(o.trade_name)}"></td>
       <td class="n">${eur(sum(o.id, 'total'))}</td><td class="n">${eur(sum(o.id, 'referral_amount') + bks.filter(b => b.co_referral_org_id === o.id && ['paid', 'completed'].includes(b.status)).reduce((a, b) => a + Number(b.co_referral_amount || 0), 0))}</td>
+      <td class="n">${eur(sum(o.id, 'hotel_markup') + bks.filter(b => b.company_id === o.id && ['cancelled', 'refunded'].includes(b.status)).reduce((a, b) => a + Number(b.fee_hotel || 0), 0))}</td>
       <td class="n">${o.status !== 'active' ? `<button class="btn sm" data-os="${esc(o.id)}" data-v="active">Aprobar</button>` : `<button class="btn bad sm" data-os="${esc(o.id)}" data-v="suspended">Suspender</button>`}</td></tr>`; }).join('')}
     </tbody></table></div>
     <h2 style="margin-top:32px">Colección privada (suscripción mensual)</h2>
