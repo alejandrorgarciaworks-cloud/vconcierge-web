@@ -23,7 +23,8 @@
   };
   const lang = () => { let l = ''; try { l = localStorage.getItem('vc_lang') || ''; } catch (e) { /* sin almacenamiento */ }
     l = (l || document.documentElement.lang || 'es').slice(0, 2).toLowerCase(); return TXT[l] ? l : 'es'; };
-  const T = i => TXT[lang()][i];
+  const TOM = { es: 'Mañana', en: 'Tomorrow', de: 'Morgen', fr: 'Demain', it: 'Domani', pt: 'Amanhã', nl: 'Morgen', sv: 'Imorgon', nb: 'I morgen', da: 'I morgen', ar: 'غدًا', he: 'מחר', zh: '明天', ja: '明日', ko: '내일', ru: 'Завтра' };
+  const T = i => i === 7 ? (TOM[lang()] || TOM.en) : TXT[lang()][i];
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parseYmd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : null; };
@@ -67,7 +68,7 @@
   (() => { const c = document.createElement('style'); c.textContent = `
 .dp-ym{display:flex;gap:6px;align-items:center;justify-content:center}
 .dp-sm,.dp-sy{background:transparent;border:1px solid rgba(212,175,95,.35);border-radius:10px;color:var(--gold2,#E6C988);font:600 17px "Cormorant Garamond",Georgia,serif;padding:4px 8px;cursor:pointer;max-width:9.5em}
-.dp-sy{max-width:5.6em;flex:none}.dp-sm{min-width:0}
+.dp-sy{max-width:5.6em;flex:none}.dp-quick{display:flex;gap:18px}.dp-sm{min-width:0}
 .dp-sm{text-transform:capitalize}.dp-sm option,.dp-sy option{background:#14120e;color:#f3ead8;font:15px "DM Sans",system-ui,sans-serif}
 .dp-sm:focus-visible,.dp-sy:focus-visible{outline:2px solid var(--gold2,#E6C988);outline-offset:2px}`; document.head.appendChild(c); })();
 
@@ -122,7 +123,7 @@
 
   // ---------- calendario ----------
   function calHtml() {
-    const loc = lang(), el = cur, first = new Date(st.y, st.m, 1, 12), today = ymd(new Date());
+    const loc = lang(), el = cur, first = new Date(st.y, st.m, 1, 12), today = ymd(new Date()), tmw = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ymd(d); })();
     const mn = lim(el, 'min')?.d, mx = lim(el, 'max')?.d;
     // Mes y año con desplegables (16 dic): para fechas lejanas (nacimiento, caducidad) sin pasar mes a mes.
     const nowY = new Date().getFullYear();
@@ -143,7 +144,7 @@
     const prevOk = !mn || ymd(new Date(st.y, st.m, 0, 12)) >= mn, nextOk = !mx || ymd(new Date(st.y, st.m + 1, 1, 12)) <= mx;
     return `<div class="dp-head"><button type="button" class="dp-nav" data-nav="-1"${prevOk ? '' : ' disabled'} aria-label="‹">‹</button><span class="dp-title dp-ym">${title}</span><button type="button" class="dp-nav" data-nav="1"${nextOk ? '' : ' disabled'} aria-label="›">›</button></div>
       <div class="dp-wd">${wd.map(x => `<span>${x}</span>`).join('')}</div><div class="dp-grid">${cells}</div>
-      <div class="dp-foot">${(!mn || today >= mn) && (!mx || today <= mx) ? `<button type="button" class="dp-link" data-today>${T(2)}</button>` : '<span></span>'}${cur.required ? '' : `<button type="button" class="dp-link" data-clear>${T(3)}</button>`}</div>`;
+      <div class="dp-foot"><span class="dp-quick">${(!mn || today >= mn) && (!mx || today <= mx) ? `<button type="button" class="dp-link" data-today>${T(2)}</button>` : ''}${(!mn || tmw >= mn) && (!mx || tmw <= mx) ? `<button type="button" class="dp-link" data-tmw>${T(7)}</button>` : ''}</span>${cur.required ? '' : `<button type="button" class="dp-link" data-clear>${T(3)}</button>`}</div>`;
   }
   function bindCal() {
     pop.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { st.m += +b.dataset.nav; if (st.m < 0) { st.m = 11; st.y--; } if (st.m > 11) { st.m = 0; st.y++; } draw(); });
@@ -151,6 +152,7 @@
     pop.querySelector('[data-sy]')?.addEventListener('change', e => { st.y = +e.target.value; draw(); });
     pop.querySelectorAll('[data-d]').forEach(b => b.onclick = () => pick(b.dataset.d));
     pop.querySelector('[data-today]')?.addEventListener('click', () => pick(ymd(new Date())));
+    pop.querySelector('[data-tmw]')?.addEventListener('click', () => { const d = new Date(); d.setDate(d.getDate() + 1); pick(ymd(d)); });
     pop.querySelector('[data-clear]')?.addEventListener('click', () => commit(''));
     (pop.querySelector('.dp-sel') || pop.querySelector('.dp-today:not([disabled])') || pop.querySelector('.dp-d:not([disabled]):not(.dp-out)'))?.focus({ preventScroll: true });
     pop.querySelector('.dp-grid').addEventListener('keydown', e => {
