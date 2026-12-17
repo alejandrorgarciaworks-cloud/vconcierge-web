@@ -3864,6 +3864,28 @@ async function viewConciergePortal(tab, seq) {
 
 // ===== Panel de empresa (agencias, hoteles y empresas que reservan para sus clientes) =====
 // ----- Panel de empresa: colección privada (17 dic) -----
+// Liquidaciones de la empresa (17 dic): su comisión, el suplemento de su colección y su parte de los gastos de cancelación
+async function companySettlements(org, head, seq, cmgr) {
+  const [bks0, pays, svcs, freq] = await Promise.all([
+    q(sb.from('bookings').select('*').eq('company_id', org.id).in('status', ['paid', 'completed', 'cancelled', 'refunded']).order('starts_at')),
+    q(sb.from('payouts').select('*').eq('provider_id', org.id).eq('kind', 'company')).catch(() => []),
+    q(sb.from('services').select('id,title_es')).catch(() => []),
+    q(sb.rpc('payout_frequency', { p_org: org.id })).catch(() => 'monthly')]);
+  if (seq !== renderSeq) return;
+  const svcName = id => svcs.find(x => x.id === id)?.title_es || '';
+  const rows = companyRows(bks0, org.id), now = new Date();
+  const open = rows.filter(r => !paidBy(pays, r) && dOf(r.starts_at.slice(0, 10)) < now);
+  const wk = (freq || 'monthly') === 'weekly', nextTxt = wk ? fdate(ymd(addD(now, (3 - now.getDay() + 7) % 7))) : 'principios de ' + new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString(loc(), { month: 'long' });
+  app.innerHTML = head + payFreqBox(freq || 'monthly', cmgr, pays) + `<div class="kpis"><div class="kpi"><b>${eur(open.reduce((s, r) => s + r.provider_amount, 0))}</b>pendiente de cobrar (${open.length} ${open.length === 1 ? 'reserva ya realizada' : 'reservas ya realizadas'})</div>
+      <div class="kpi"><b>${eur(rows.filter(r => paidBy(pays, r)).reduce((s, r) => s + r.provider_amount, 0))}</b>cobrado</div><div class="kpi"><b>${esc(nextTxt)}</b>próximo pago previsto</div></div>
+    <p class="mut" style="max-width:720px">Lo que V Concierge paga a tu empresa: tu comisión por las reservas de tus clientes, el suplemento de tu colección privada y, si un cliente cancela con gastos, tu parte de esos gastos. Importes sin IVA.</p>
+    ${open.length ? `<h2>Pendiente de cobrar</h2><div class="scroll"><table class="stack"><thead><tr><th>Reserva</th><th>Fecha</th><th>Servicio</th><th>Cliente</th><th class="n">Comisión</th><th class="n">Suplemento</th><th class="n">Para tu empresa</th></tr></thead><tbody>
+      ${open.map(r => `<tr><td>${esc(r.ref)}</td><td>${esc(fdate(r.starts_at))}</td><td>${esc(svcName(r.service_id))}</td><td>${esc(r.client_name)}</td><td class="n">${eur(r._c)}</td><td class="n">${eur(r._mk)}</td><td class="n"><b>${eur(r.provider_amount)}</b></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="note">No tienes nada pendiente de cobrar.</p>'}
+    <p><button class="btn ghost sm" id="co-csv">Descargar todo en CSV</button></p>`;
+  bindPayFreq(org.id);
+  $('#co-csv')?.addEventListener('click', () => downloadCsv('liquidaciones-empresa.csv', CO_HEAD, coRows(rows, svcName)));
+}
 async function companyCollection(org, coll, collOn, cmgr, head, seq) {
   const [list, sel, fees] = await Promise.all([loadCatalog(), q(sb.from('collection_services').select('service_id,created_at,markup_pct').eq('org_id', org.id)),
     q(sb.from('collection_fees').select('*').eq('org_id', org.id).order('month', { ascending: false })).catch(() => [])]);
@@ -3995,8 +4017,8 @@ async function viewCompany(tab, seq) {
   const cmgr = ['owner', 'manager'].includes(org.member_role);
   const today = new Date().toISOString().slice(0, 10);
   const collOn = !!coll && coll.active && (!coll.active_from || coll.active_from <= today) && (!coll.active_until || coll.active_until >= today);
-  const T = panelTabs('company', [['resumen', 'Resumen'], ...(coll ? [['coleccion', 'Colección privada']] : []), ['clientes', 'Clientes'], ['reservas', 'Reservas'], ['eventos', 'Eventos'], ['datos', 'Empresa y condiciones'], ...(cmgr ? [['contrato', 'Contrato']] : []), ...(org.member_role === 'owner' ? [['actividad', 'Registro de actividad']] : []), ['soporte', 'Soporte']], acc);
-  if ((!S.office && hiddenTab('company', acc, tab)) || (tab === 'contrato' && !cmgr) || (tab === 'actividad' && org.member_role !== 'owner')) tab = 'resumen';
+  const T = panelTabs('company', [['resumen', 'Resumen'], ...(coll ? [['coleccion', 'Colección privada']] : []), ['clientes', 'Clientes'], ['reservas', 'Reservas'], ['eventos', 'Eventos'], ['datos', 'Empresa y condiciones'], ...(cmgr ? [['liquidaciones', 'Liquidaciones'], ['contrato', 'Contrato']] : []), ...(org.member_role === 'owner' ? [['actividad', 'Registro de actividad']] : []), ['soporte', 'Soporte']], acc);
+  if ((!S.office && hiddenTab('company', acc, tab)) || (['contrato', 'liquidaciones'].includes(tab) && !cmgr) || (tab === 'actividad' && org.member_role !== 'owner')) tab = 'resumen';
   const head = `<h1>${esc(org.trade_name)}</h1>${managerLine(acc)}
     ${org.status === 'pending' ? '<p class="note">Tu empresa está pendiente de aprobación. Ya puedes añadir tus clientes; podrás reservar para ellos cuando la aprobemos.</p>' : ''}
     ${org.status === 'suspended' ? '<p class="note">Tu empresa está suspendida. Escríbenos para reactivarla.</p>' : ''}
@@ -4007,6 +4029,7 @@ async function viewCompany(tab, seq) {
   if (tab === 'soporte') { app.innerHTML = head + '<div id="spb"></div>'; return supportBox($('#spb'), org.id, seq); }
   if (tab === 'contrato') return orgContracts(org, head, seq, acc);
   if (tab === 'coleccion' && coll) return companyCollection(org, coll, collOn, cmgr, head, seq);
+  if (tab === 'liquidaciones') return companySettlements(org, head, seq, cmgr);
   const [cls, bks, priv] = await Promise.all([
     q(sb.from('company_clients').select('*').eq('org_id', org.id).order('name')),
     q(sb.from('bookings').select('*').eq('company_id', org.id).order('starts_at', { ascending: false })),
@@ -4863,13 +4886,26 @@ async function adminBilling(head, seq) {
       toast('Datos fiscales guardados'); render(); } catch (e) { fail(e); } };
 }
 
-async function providerSettlements(org, head, seq) {
+// Cada cuánto cobra el proveedor o la empresa (17 dic): mensual por defecto o semanal, sin coste. Lo cambia el titular o un gestor.
+function payFreqBox(freq, canEdit, pays = []) {
+  const paid = pays.filter(p => p.status === 'paid').sort((x, y) => String(y.period_from).localeCompare(String(x.period_from))).slice(0, 12);
+  return `<div class="box" style="max-width:820px;margin-bottom:18px"><h3 style="margin-top:0">Cada cuánto cobras</h3>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><select id="pfq" style="max-width:220px;margin:0" aria-label="Cada cuánto cobras"${canEdit ? '' : ' disabled'}>${Object.entries(FREQ).map(([k, t]) => `<option value="${k}"${k === freq ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <span class="mut small" style="max-width:520px">${freq === 'weekly' ? 'Cobras cada semana: los servicios de lunes a domingo te los pagamos el miércoles siguiente.' : 'Cobras cada mes: los servicios del mes te los pagamos a principios del mes siguiente.'} Puedes cambiarlo cuando quieras, sin coste. La factura de la comisión sigue siendo mensual.${canEdit ? '' : ' Solo el titular o un gestor pueden cambiarlo.'}</span></div>
+    ${paid.length ? `<div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Periodo</th><th>Reservas</th><th class="n">Pagado</th><th>Fecha</th><th>Referencia</th></tr></thead><tbody>${paid.map(p => `<tr><td>${esc(payPeriod(p))}<br><span class="mut small">${esc(FREQ[p.frequency] || 'Mensual')}</span></td><td>${esc(p.bookings_count || 0)}</td><td class="n"><b>${eur(p.amount)}</b>${Number(p.fees_amount) > 0 || Number(p.rappel_amount) > 0 ? `<br><span class="mut small">descontado ${eur(Number(p.fees_amount || 0) + Number(p.rappel_amount || 0))}</span>` : ''}</td><td>${esc(fdate(p.paid_at))}</td><td>${esc(p.reference || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+}
+function bindPayFreq(orgId) {
+  $('#pfq')?.addEventListener('change', async e => { const v = e.target.value; e.target.disabled = true;
+    try { await q(sb.rpc('set_payout_frequency', { p_org: orgId, p_freq: v })); toast(v === 'weekly' ? 'Desde ahora cobras cada semana (pago los miércoles)' : 'Desde ahora cobras cada mes'); render(); } catch (err) { fail(err); e.target.disabled = false; } });
+}
+async function providerSettlements(org, head, seq, perm = {}) {
   const [bks0, pays, svcs, invs, priv] = await Promise.all([
     q(sb.from('bookings').select('*').eq('provider_id', org.id).in('status', ['paid', 'completed', 'cancelled', 'refunded']).order('starts_at')),
     q(sb.from('payouts').select('*').eq('provider_id', org.id)),
     q(sb.from('services').select('id,title_es').eq('provider_id', org.id)),
     q(sb.from('invoices').select('*').eq('recipient_org_id', org.id).order('record_at')),
     q(sb.from('organization_private').select('country,invoice_mode').eq('org_id', org.id).maybeSingle())]);
+  const freq = await q(sb.rpc('payout_frequency', { p_org: org.id })).catch(() => 'monthly') || 'monthly';
   const raps = await q(sb.from('rappel_settlements').select('*').eq('org_id', org.id).order('year', { ascending: false })).catch(() => []);
   const evs = await q(sb.from('events').select('id,title_es,starts_at,org_id').eq('org_id', org.id)).catch(() => []);
   const ords = evs.length ? await q(sb.from('ticket_orders').select('id,ref,event_id,status,total,commission_amount,organizer_amount,buyer_name').in('event_id', evs.map(e => e.id)).eq('status', 'paid')).catch(() => []) : [];
@@ -4878,9 +4914,9 @@ async function providerSettlements(org, head, seq) {
   const svcName = id => svcs.find(x => x.id === id)?.title_es || '';
   const months = [...new Set(bks.map(b => ym(new Date(b.starts_at))))].sort().reverse();
   const sum = (l, k) => l.reduce((x, b) => x + Number(b[k] || 0), 0);
-  app.innerHTML = head + `<p class="mut" style="max-width:720px">Reservas pagadas o completadas, agrupadas por el mes del servicio. V Concierge liquida cada mes el importe «Para ti»: lo vendido menos la comisión y su IVA, que te facturamos al cerrar el mes. Descarga el detalle en CSV para tu gestoría o para Excel. <span>Las reservas que el cliente cancela con gastos cuentan solo por los gastos.</span></p>
+  app.innerHTML = head + payFreqBox(freq, perm.mgr, pays) + `<p class="mut" style="max-width:720px">Reservas pagadas o completadas, agrupadas por el mes del servicio. V Concierge te paga el importe «Para ti» ${freq === 'weekly' ? 'cada semana' : 'cada mes'}: lo vendido menos la comisión y su IVA, que te facturamos al cerrar el mes. Descarga el detalle en CSV para tu gestoría o para Excel. <span>Las reservas que el cliente cancela con gastos cuentan solo por los gastos.</span></p>
     ${months.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Mes</th><th>Reservas</th><th class="n">Vendido</th><th class="n">Comisión</th><th class="n">IVA comisión</th><th class="n">Para ti</th><th>Liquidación</th><th>Factura</th><th></th></tr></thead><tbody>
-    ${months.map(k => { const l = bks.filter(b => ym(new Date(b.starts_at)) === k), pay = pays.find(x => x.period_from === k + '-01'), mi = invs.filter(x => x.period_from === k + '-01'), vat = commVat(sum(l, 'commission_amount'), priv?.country, mi);
+    ${months.map(k => { const l = bks.filter(b => ym(new Date(b.starts_at)) === k), np = l.filter(r => pays.some(x => x.frequency === 'weekly' && x.status === 'paid' && (x.items || []).includes(r.ref))).length, pay = pays.find(x => x.period_from === k + '-01' && x.frequency !== 'weekly') || (np ? { status: np === l.length ? 'paid' : 'pending', reference: np === l.length ? 'En pagos semanales' : `${np} de ${l.length} pagadas en pagos semanales` } : null), mi = invs.filter(x => x.period_from === k + '-01'), vat = commVat(sum(l, 'commission_amount'), priv?.country, mi);
       return `<tr><td>${esc(monthName(k))}</td><td>${l.length}</td><td class="n">${eur(sum(l, 'total'))}</td><td class="n">${eur(sum(l, 'commission_amount'))}</td><td class="n">${eur(vat)}${liveInv(mi).length ? '' : '<br><span class="mut small">estimado</span>'}</td><td class="n"><b>${eur(sum(l, 'provider_amount') - vat)}</b></td>
         <td>${pay ? `${st(pay.status === 'paid' ? 'paid' : 'awaiting_payment', { paid: PST.paid, awaiting_payment: PST[pay.status] })}${pay.paid_at ? ' <span class="mut small">' + esc(fdate(pay.paid_at)) + '</span>' : ''}${pay.fees_amount > 0 || pay.rappel_amount > 0 ? `<br><span class="mut small">Descontado: ${pay.fees_amount > 0 ? 'devoluciones ' + eur(pay.fees_amount) : ''}${pay.fees_amount > 0 && pay.rappel_amount > 0 ? ' · ' : ''}${pay.rappel_amount > 0 ? 'rappel ' + eur(pay.rappel_amount) : ''}</span>` : ''}${pay.reference ? '<br><span class="mut small">' + esc(pay.reference) + '</span>' : ''}` : '<span class="mut small">Pendiente</span>'}</td>
         <td>${mi.length ? mi.map(i => `<span class="nowrap">${esc(i.code)}${i.kind === 'rectifying' ? ' <span class="mut small">(rectificativa)</span>' : mi.some(r => r.rectifies_id === i.id) ? ' <span class="mut small">(anulada)</span>' : ''} <button type="button" class="linkb small" data-ipdf="${esc(i.id)}">PDF</button></span>`).join('<br>') : '<span class="mut small">Al cerrar el mes</span>'}</td><td class="n"><button class="btn ghost sm" data-csv="${k}">Descargar CSV</button></td></tr>`; }).join('')}
@@ -4888,6 +4924,7 @@ async function providerSettlements(org, head, seq) {
     ${raps.length ? `<div class="box" style="margin:18px 0"><h3 style="margin-top:0">Rappel anual</h3><p class="mut small" style="max-width:700px">Según tu contrato, V Concierge cobra un rappel sobre tus ventas netas del año en la plataforma (reservas completadas, sin IVA y sin devoluciones). Tienes 15 días para revisar el cálculo; después se descuenta, con su IVA, de tus liquidaciones siguientes. Si ves algún error, escríbenos desde Soporte.</p>
       <div class="scroll"><table class="stack"><thead><tr><th>Año</th><th class="n">Ventas netas</th><th class="n">%</th><th class="n">Rappel con IVA</th><th class="n">Descontado</th><th>Revisión hasta</th></tr></thead><tbody>${raps.map(r => `<tr><td>${esc(r.year)}</td><td class="n">${eur(r.net_sales)}</td><td class="n">${esc(r.pct)} %</td><td class="n">${eur(r.total)}</td><td class="n">${eur(r.applied_amount)}</td><td>${esc(fdate(r.review_until))}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     <p class="mut small">Facturación de la comisión: <b>${esc(IMODE[priv?.invoice_mode || 'monthly'])}</b>. <span>Si necesitas otra forma, pídesela a tu gestor.</span></p>`;
+  bindPayFreq(org.id);
   $$('[data-csv]').forEach(x => x.onclick = () => downloadCsv(`liquidacion-${x.dataset.csv}.csv`, SETTLE_HEAD, settleRows(bks.filter(b => ym(new Date(b.starts_at)) === x.dataset.csv), svcName)));
   bindInvBtns(invs, false);
 }
@@ -4931,63 +4968,117 @@ async function providerTeam(org, head, seq, perm) {
   });
 }
 
-// ===== Plataforma: liquidaciones a proveedores =====
+// ===== Plataforma: liquidaciones a proveedores y empresas, mensuales o semanales (17 dic 2026) =====
+// Semanal: servicios de lunes a domingo, se pagan el miércoles siguiente, sin coste. Lo elige cada proveedor o empresa en su panel.
+// Cada liquidación guarda las referencias que paga (items): nada se paga dos veces si alguien pasa de mensual a semanal o al revés.
+const FREQ = { monthly: 'Mensual', weekly: 'Semanal' };
+const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const dOf = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const weekLabel = a => { const e = addD(a, 6), o = { day: 'numeric', month: 'short' }; return `Semana del ${a.toLocaleDateString(loc(), o)} al ${e.toLocaleDateString(loc(), { ...o, year: 'numeric' })}`; };
+const weekPayDay = a => addD(a, 9); // el miércoles siguiente al domingo
+const payPeriod = p => p.frequency === 'weekly' ? weekLabel(dOf(p.period_from)) : monthName(String(p.period_from).slice(0, 7));
+// Lo que cobra una empresa: su comisión, la del concierge externo, el suplemento de su colección y, si se cancela con gastos, su parte de esos gastos
+const companyRows = (bks, id) => bks.flatMap(b => {
+  if (['paid', 'completed'].includes(b.status)) {
+    const c = (b.company_id === id ? Number(b.referral_amount || 0) : 0) + (b.co_referral_org_id === id ? Number(b.co_referral_amount || 0) : 0), mk = b.company_id === id ? Number(b.hotel_markup || 0) : 0;
+    return c || mk ? [{ ...b, _c: c, _mk: mk, provider_amount: Math.round((c + mk) * 100) / 100 }] : [];
+  }
+  if (KILLED.includes(b.status) && b.company_id === id && Number(b.fee_hotel) > 0) return [{ ...b, ref: b.ref + ' · gastos de cancelación', total: b.cancel_fee, _c: 0, _mk: Number(b.fee_hotel), provider_amount: Number(b.fee_hotel) }];
+  return [];
+});
+const CO_HEAD = ['Referencia', 'Fecha', 'Servicio', 'Cliente', 'Estado', 'Total reserva', 'Comisión', 'Suplemento', 'Para la empresa'];
+const coRows = (l, svcName) => l.map(b => [b.ref, fdate(b.starts_at), svcName(b.service_id), b.client_name, BST[b.status], Number(b.total), b._c, b._mk, b.provider_amount]);
+// ¿Esta fila ya la pagó otra liquidación? (las antiguas, sin items, cubren su periodo por fecha de servicio)
+const paidBy = (pays, row, skipId) => pays.some(p => p.status === 'paid' && p.id !== skipId && ((p.items || []).length ? p.items.includes(row.ref)
+  : row.starts_at && dOf(row.starts_at.slice(0, 10)) >= dOf(p.period_from) && dOf(row.starts_at.slice(0, 10)) <= dOf(p.period_to)));
+const isFeeRow = r => String(r.ref).endsWith(' · gasto de devolución');
+
 async function adminSettlements(head, seq) {
-  const month = S.payMonth || ym(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), [a, b] = monthRange(month);
-  const [bks0, pays, orgs, svcs, invs, privs, bset] = await Promise.all([
-    q(sb.from('bookings').select('*').in('status', ['paid', 'completed', 'cancelled', 'refunded']).gte('starts_at', a.toISOString()).lt('starts_at', b.toISOString())),
-    q(sb.from('payouts').select('*').eq('period_from', month + '-01')),
-    q(sb.from('organizations').select('id,trade_name')), q(sb.from('services').select('id,title_es')),
-    q(sb.from('invoices').select('*').eq('period_from', month + '-01')), q(sb.from('organization_private').select('org_id,country')), q(sb.from('billing_settings').select('vat_pct').maybeSingle())]);
-  const evs = (await q(sb.from('events').select('id,title_es,starts_at,org_id').gte('starts_at', a.toISOString()).lt('starts_at', b.toISOString())).catch(() => [])).filter(e => e.org_id);
-  const ords = evs.length ? await q(sb.from('ticket_orders').select('id,ref,event_id,status,total,commission_amount,organizer_amount,buyer_name').in('event_id', evs.map(e => e.id)).eq('status', 'paid')).catch(() => []) : [];
-  // Descuentos de la liquidación (17 dic): gasto de devolución de las reservas que canceló el proveedor ese mes y rappel anual pendiente
-  const [feeBks, raps, rapYear] = await Promise.all([
-    q(sb.from('bookings').select('id,ref,provider_id,refund_fee,cancelled_at').eq('refund_fee_payer', 'provider').gt('refund_fee', 0).gte('cancelled_at', a.toISOString()).lt('cancelled_at', b.toISOString())).catch(() => []),
-    q(sb.from('rappel_settlements').select('*').eq('status', 'calculated').lte('review_until', ymd(new Date()))).catch(() => []),
-    q(sb.from('rappel_settlements').select('*').eq('year', a.getFullYear() - 1).order('total', { ascending: false })).catch(() => [])]);
-  const colYear = await q(sb.from('collab_rappels').select('*').eq('year', a.getFullYear() - 1).order('amount', { ascending: false })).catch(() => []);
+  const freq = S.payFreq || 'monthly', kind = S.payKind || 'provider', prov = kind === 'provider';
+  let a, b, key, label, month = null;
+  if (freq === 'weekly') { a = S.payWeek ? dOf(S.payWeek) : addD(monday(new Date()), -7); b = addD(a, 7); key = ymd(a); label = weekLabel(a); }
+  else { month = S.payMonth || ym(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)); [a, b] = monthRange(month); key = month + '-01'; label = monthName(month); }
+  const from = freq === 'weekly' ? addD(a, -62) : a; // semanal: recoge también lo que quedó sin pagar de semanas o meses anteriores
+  const [bks0, pays0, orgs, svcs, invs, privs, bset] = await Promise.all([
+    q(sb.from('bookings').select('*').in('status', ['paid', 'completed', 'cancelled', 'refunded']).gte('starts_at', from.toISOString()).lt('starts_at', b.toISOString())),
+    q(sb.from('payouts').select('*').eq('kind', kind)),
+    q(sb.from('organizations').select('id,trade_name,kind')), q(sb.from('services').select('id,title_es')),
+    prov && month ? q(sb.from('invoices').select('*').eq('period_from', key)) : Promise.resolve([]),
+    q(sb.from('organization_private').select('org_id,country,payout_frequency')), q(sb.from('billing_settings').select('vat_pct').maybeSingle())]);
+  let ords = [], evs = [], raps = [], rapYear = [], colYear = [];
+  if (prov) {
+    evs = (await q(sb.from('events').select('id,title_es,starts_at,org_id').gte('starts_at', from.toISOString()).lt('starts_at', b.toISOString())).catch(() => [])).filter(e => e.org_id);
+    ords = evs.length ? await q(sb.from('ticket_orders').select('id,ref,event_id,status,total,commission_amount,organizer_amount,buyer_name').in('event_id', evs.map(e => e.id)).eq('status', 'paid')).catch(() => []) : [];
+    [raps, rapYear, colYear] = await Promise.all([
+      q(sb.from('rappel_settlements').select('*').eq('status', 'calculated').lte('review_until', ymd(new Date()))).catch(() => []),
+      q(sb.from('rappel_settlements').select('*').eq('year', a.getFullYear() - 1).order('total', { ascending: false })).catch(() => []),
+      q(sb.from('collab_rappels').select('*').eq('year', a.getFullYear() - 1).order('amount', { ascending: false })).catch(() => [])]);
+  }
   if (seq !== renderSeq) return;
-  const bks = [...settleable(bks0), ...orderRows(ords, evs)];
   const svcName = id => svcs.find(x => x.id === id)?.title_es || '';
-  const provs = [...new Set([...bks.map(x => x.provider_id), ...feeBks.map(x => x.provider_id), ...raps.map(r => r.org_id)])].map(id => { const l = bks.filter(x => x.provider_id === id); return { id, name: orgs.find(o => o.id === id)?.trade_name || '', l, amount: l.reduce((s, x) => s + Number(x.provider_amount), 0), comm: l.reduce((s, x) => s + Number(x.commission_amount), 0), pay: pays.find(p => p.provider_id === id) }; }).sort((x, y) => y.amount - x.amount);
-  provs.forEach(p => { p.vat = commVat(p.comm, privs.find(x => x.org_id === p.id)?.country, invs.filter(i => i.recipient_org_id === p.id), Number(bset?.vat_pct ?? 21)); p.gross = p.amount; p.amount = Math.round((p.gross - p.vat) * 100) / 100; p.invd = liveInv(invs.filter(i => i.recipient_org_id === p.id)).length > 0; });
-  provs.forEach(p => {
-    p.feeL = feeBks.filter(x => x.provider_id === p.id); p.fees = Math.round(p.feeL.reduce((s, x) => s + Number(x.refund_fee), 0) * 100) / 100;
-    p.rapL = raps.filter(r => r.org_id === p.id); let room = Math.max(0, p.amount - p.fees); p.rapUse = [];
+  const orgName = id => orgs.find(o => o.id === id)?.trade_name || '';
+  const fq = id => privs.find(x => x.org_id === id)?.payout_frequency || 'monthly';
+  const inPeriod = r => { const d = r.starts_at && dOf(r.starts_at.slice(0, 10)); return d && d >= (freq === 'weekly' ? from : a) && d < b; };
+  const rowsOf = prov ? (() => { const all = [...settleable(bks0), ...orderRows(ords, evs)]; return id => all.filter(r => r.provider_id === id); })() : id => companyRows(bks0, id);
+  const ids = prov ? [...new Set([...settleable(bks0).map(x => x.provider_id), ...orderRows(ords, evs).map(x => x.provider_id), ...raps.map(r => r.org_id)])]
+    : [...new Set(bks0.flatMap(x => [x.company_id, x.co_referral_org_id]).filter(Boolean))];
+  const list = ids.map(id => {
+    const pay = pays0.find(p => p.provider_id === id && p.period_from === key && p.frequency === freq), pays = pays0.filter(p => p.provider_id === id);
+    const done = pay?.status === 'paid';
+    if (!done && fq(id) !== freq) return null; // cada uno sale solo en la vista de su frecuencia
+    const l = rowsOf(id).filter(r => done ? ((pay.items || []).length ? pay.items.includes(r.ref) : inPeriod(r)) : inPeriod(r) && !paidBy(pays, r, pay?.id));
+    const p = { id, name: orgName(id), pay, l, feeL: l.filter(isFeeRow), comm: l.reduce((s, x) => s + Number(prov ? x.commission_amount : x._c || 0), 0), mk: prov ? 0 : l.reduce((s, x) => s + Number(x._mk || 0), 0) };
+    const main = l.filter(r => !isFeeRow(r));
+    p.gross = Math.round(main.reduce((s, x) => s + Number(x.provider_amount), 0) * 100) / 100;
+    p.fees = Math.round(-p.feeL.reduce((s, x) => s + Number(x.provider_amount), 0) * 100) / 100;
+    p.vat = prov ? commVat(p.comm, privs.find(x => x.org_id === id)?.country, invs.filter(i => i.recipient_org_id === id), Number(bset?.vat_pct ?? 21)) : 0;
+    p.invd = prov && liveInv(invs.filter(i => i.recipient_org_id === id)).length > 0;
+    p.amount = Math.round((p.gross - p.vat) * 100) / 100;
+    p.rapL = prov ? raps.filter(r => r.org_id === id) : []; let room = Math.max(0, p.amount - p.fees); p.rapUse = [];
     for (const r of p.rapL) { const left = Math.round((Number(r.total) - Number(r.applied_amount)) * 100) / 100, use = Math.min(left, room); if (use > 0) { p.rapUse.push({ id: r.id, year: r.year, use }); room -= use; } }
     p.rap = Math.round(p.rapUse.reduce((s, x) => s + x.use, 0) * 100) / 100;
-    if (p.pay?.status === 'paid') { p.fees = Number(p.pay.fees_amount || 0); p.rap = Number(p.pay.rappel_amount || 0); }
+    if (done) { p.fees = Number(pay.fees_amount || 0); p.rap = Number(pay.rappel_amount || 0); }
     p.net = Math.round((p.amount - p.fees - p.rap) * 100) / 100;
-  });
-  const prev = new Date(a.getFullYear(), a.getMonth() - 1, 1), next = new Date(a.getFullYear(), a.getMonth() + 1, 1);
-  app.innerHTML = head + `<div class="row" style="margin-bottom:12px"><button class="btn ghost sm" data-mo="${ym(prev)}" aria-label="Mes anterior">←</button><h2 style="margin:0;min-width:220px;text-align:center">${esc(monthName(month))}</h2><button class="btn ghost sm" data-mo="${ym(next)}" aria-label="Mes siguiente">→</button></div>
-    <div class="kpis"><div class="kpi"><b>${eur(provs.reduce((s, p) => s + Math.max(0, p.net), 0))}</b>a pagar a proveedores</div><div class="kpi"><b>${eur(provs.reduce((s, p) => s + p.comm, 0))}</b>comisión de V Concierge</div><div class="kpi"><b>${provs.filter(p => p.pay?.status === 'paid').length} / ${provs.length}</b>liquidaciones pagadas</div></div>
-    ${provs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Proveedor</th><th>Reservas</th><th class="n">Comisión</th><th class="n">IVA comisión</th><th class="n">Descuentos</th><th class="n">A pagar</th><th>Estado</th><th></th></tr></thead><tbody>
-    ${provs.map(p => `<tr><td>${esc(p.name)}</td><td>${p.l.length}</td><td class="n">${eur(p.comm)}</td><td class="n">${eur(p.vat)}${p.invd ? '' : '<br><span class="mut small">sin facturar</span>'}</td><td class="n">${p.fees || p.rap ? `${p.fees ? `<span class="nowrap">−${eur(p.fees)}</span> <span class="mut small">devoluciones (${p.feeL.length})</span>` : ''}${p.fees && p.rap ? '<br>' : ''}${p.rap ? `<span class="nowrap">−${eur(p.rap)}</span> <span class="mut small">rappel ${esc([...new Set(p.rapUse.map(x => x.year))].join(', ') || '')}</span>` : ''}` : '—'}</td><td class="n"><b>${eur(p.net)}</b>${p.net < 0 ? '<br><span class="mut small">el proveedor nos debe</span>' : ''}</td>
+    return p.l.length || p.rap || pay ? p : null;
+  }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
+  const nav = freq === 'weekly' ? [ymd(addD(a, -7)), ymd(addD(a, 7))] : [ym(new Date(a.getFullYear(), a.getMonth() - 1, 1)), ym(new Date(a.getFullYear(), a.getMonth() + 1, 1))];
+  const seg = (attr, cur, opts) => `<div class="row" role="group" style="gap:6px">${opts.map(([k, t]) => `<button type="button" class="btn sm${k === cur ? '' : ' ghost'}" data-${attr}="${k}"${k === cur ? ' aria-pressed="true"' : ''}>${t}</button>`).join('')}</div>`;
+  const nWeekly = privs.filter(x => x.payout_frequency === 'weekly').length;
+  app.innerHTML = head + `<div class="row" style="gap:18px;margin-bottom:12px;flex-wrap:wrap">${seg('pk', kind, [['provider', 'Proveedores'], ['company', 'Empresas y hoteles']])}${seg('pf', freq, [['monthly', 'Mensuales'], ['weekly', `Semanales${nWeekly ? ' (' + nWeekly + ')' : ''}`]])}</div>
+    <p class="mut small" style="max-width:760px">${freq === 'weekly' ? `Para quien ha elegido cobrar cada semana en su panel: servicios de lunes a domingo, se pagan el miércoles siguiente (esta semana: <b>${esc(fdate(ymd(weekPayDay(a))))}</b>), sin coste. Incluye lo que quedara sin pagar de semanas anteriores. La factura de la comisión sigue siendo mensual.` : 'Para quien cobra cada mes (la opción por defecto): servicios del mes, se pagan a principios del mes siguiente.'}</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn ghost sm" data-per="${nav[0]}" aria-label="Periodo anterior">←</button><h2 style="margin:0;min-width:260px;text-align:center">${esc(label)}</h2><button class="btn ghost sm" data-per="${nav[1]}" aria-label="Periodo siguiente">→</button></div>
+    <div class="kpis"><div class="kpi"><b>${eur(list.reduce((s, p) => s + Math.max(0, p.net), 0))}</b>a pagar a ${prov ? 'proveedores' : 'empresas'}</div><div class="kpi"><b>${eur(list.reduce((s, p) => s + p.comm + p.mk, 0))}</b>${prov ? 'comisión de V Concierge' : 'comisiones y suplementos'}</div><div class="kpi"><b>${list.filter(p => p.pay?.status === 'paid').length} / ${list.length}</b>liquidaciones pagadas</div></div>
+    ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>${prov ? 'Proveedor' : 'Empresa'}</th><th>Reservas</th><th class="n">${prov ? 'Comisión' : 'Comisión'}</th><th class="n">${prov ? 'IVA comisión' : 'Suplemento'}</th>${prov ? '<th class="n">Descuentos</th>' : ''}<th class="n">A pagar</th><th>Estado</th><th></th></tr></thead><tbody>
+    ${list.map(p => `<tr><td>${esc(p.name)}</td><td>${p.l.length}</td><td class="n">${eur(p.comm)}</td><td class="n">${prov ? `${eur(p.vat)}${p.invd || freq === 'weekly' ? (freq === 'weekly' ? '<br><span class="mut small">estimado</span>' : '') : '<br><span class="mut small">sin facturar</span>'}` : eur(p.mk)}</td>
+      ${prov ? `<td class="n">${p.fees || p.rap ? `${p.fees ? `<span class="nowrap">−${eur(p.fees)}</span> <span class="mut small">devoluciones (${p.feeL.length})</span>` : ''}${p.fees && p.rap ? '<br>' : ''}${p.rap ? `<span class="nowrap">−${eur(p.rap)}</span> <span class="mut small">rappel</span>` : ''}` : '—'}</td>` : ''}
+      <td class="n"><b>${eur(Math.max(0, p.net))}</b></td>
       <td>${p.pay ? `${st(p.pay.status === 'paid' ? 'paid' : 'awaiting_payment', { paid: PST.paid, awaiting_payment: PST[p.pay.status] })}${p.pay.reference ? '<br><span class="mut small">' + esc(p.pay.reference) + '</span>' : ''}` : '<span class="mut small">Sin liquidar</span>'}</td>
-      <td class="n"><div class="row" style="justify-content:flex-end">${p.pay?.status === 'paid' ? '' : `<input data-pref="${esc(p.id)}" placeholder="Referencia de la transferencia" style="max-width:220px;margin:0"><button class="btn sm" data-pay="${esc(p.id)}">Marcar pagada</button>`}<button class="btn ghost sm" data-pcsv="${esc(p.id)}">CSV</button></div></td></tr>`).join('')}
-    </tbody></table></div><p><button class="btn ghost sm" id="all-csv">Descargar todo el mes en CSV</button></p>` : '<p class="mut">No hay reservas pagadas en este mes.</p>'}
-    <div class="box" style="margin-top:24px"><h2 style="margin-top:0">Rappel anual ${a.getFullYear() - 1}</h2>
-      <p class="mut small" style="max-width:760px">Se calcula solo cada 2 de enero sobre las reservas completadas del año anterior (ventas sin IVA y sin devoluciones), con el % de cada proveedor (5 % por defecto, se cambia en Proveedores) o la escala de su contrato firmado. El proveedor lo ve en su panel y tiene 15 días para revisarlo; después se descuenta solo, con su IVA, de las liquidaciones siguientes hasta cubrirlo.</p>
+      <td class="n"><div class="row" style="justify-content:flex-end">${p.pay?.status === 'paid' ? '' : `<input data-pref="${esc(p.id)}" placeholder="Referencia de la transferencia" style="max-width:220px;margin:0" aria-label="Referencia de la transferencia a ${esc(p.name)}"><button class="btn sm" data-pay="${esc(p.id)}"${p.l.length || p.rap ? '' : ' disabled'}>Marcar pagada</button>`}<button class="btn ghost sm" data-pcsv="${esc(p.id)}">CSV</button></div></td></tr>`).join('')}
+    </tbody></table></div><p><button class="btn ghost sm" id="all-csv">Descargar todo el periodo en CSV</button></p>` : `<p class="mut">No hay nada que liquidar ${freq === 'weekly' ? 'esta semana a quien cobra cada semana' : 'este mes a quien cobra cada mes'}.</p>`}
+    ${prov ? `<div class="box" style="margin-top:24px"><h2 style="margin-top:0">Rappel anual ${a.getFullYear() - 1}</h2>
+      <p class="mut small" style="max-width:760px">Se calcula solo cada 2 de enero sobre las reservas completadas del año anterior (ventas sin IVA y sin devoluciones), con el % de cada proveedor (5 % por defecto, se cambia en Proveedores) o la escala de su contrato firmado. El proveedor lo ve en su panel y tiene 15 días para revisarlo; después se descuenta solo, con su IVA, de las liquidaciones siguientes, también de las semanales.</p>
       ${rapYear.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Proveedor</th><th class="n">Ventas netas</th><th class="n">%</th><th class="n">Rappel</th><th class="n">Con IVA</th><th class="n">Descontado</th><th>Revisión hasta</th><th>Estado</th></tr></thead><tbody>
-      ${rapYear.map(r => `<tr><td>${esc(orgs.find(o => o.id === r.org_id)?.trade_name || '')}</td><td class="n">${eur(r.net_sales)}</td><td class="n">${esc(r.pct)} %<br><span class="mut small">${r.source === 'contrato' ? 'contrato' : 'empresa'}</span></td><td class="n">${eur(r.amount)}</td><td class="n">${eur(r.total)}</td><td class="n">${eur(r.applied_amount)}</td><td>${esc(fdate(r.review_until))}</td><td>${r.status === 'applied' ? 'Descontado' : r.status === 'cancelled' ? 'Anulado' : 'Pendiente'}</td></tr>`).join('')}
+      ${rapYear.map(r => `<tr><td>${esc(orgName(r.org_id))}</td><td class="n">${eur(r.net_sales)}</td><td class="n">${esc(r.pct)} %<br><span class="mut small">${r.source === 'contrato' ? 'contrato' : 'empresa'}</span></td><td class="n">${eur(r.amount)}</td><td class="n">${eur(r.total)}</td><td class="n">${eur(r.applied_amount)}</td><td>${esc(fdate(r.review_until))}</td><td>${r.status === 'applied' ? 'Descontado' : r.status === 'cancelled' ? 'Anulado' : 'Pendiente'}</td></tr>`).join('')}
       </tbody></table></div>` : `<p class="mut">Aún no hay rappel calculado de ${a.getFullYear() - 1}.</p>`}
       <p><button class="btn ghost sm" type="button" id="rap-calc">Calcular ahora el rappel de ${a.getFullYear() - 1}</button></p>
       <h3>Rappel de colaboradores ${a.getFullYear() - 1}</h3>
       <p class="mut small" style="max-width:760px">Se calcula a la vez: para cada empresa colaboradora y cada proveedor, su % (2 % por defecto, se cambia en Empresas clientes) sobre las ventas netas que le trajo. Sale del rappel del proveedor y se paga cuando ese proveedor lo ha abonado.</p>
       ${colYear.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>Proveedor</th><th class="n">Ventas netas</th><th class="n">%</th><th class="n">A pagar</th><th>Rappel del proveedor</th><th></th></tr></thead><tbody>
       ${colYear.map(r => { const pr = rapYear.find(x => x.org_id === r.provider_id); return `<tr><td>${esc(orgs.find(o => o.id === r.company_id)?.trade_name || '')}</td><td>${esc(orgs.find(o => o.id === r.provider_id)?.trade_name || '')}</td><td class="n">${eur(r.net_sales)}</td><td class="n">${esc(r.pct)} %</td><td class="n">${eur(r.amount)}</td><td>${pr?.status === 'applied' ? 'Cobrado' : 'Pendiente de cobro'}</td><td class="n">${r.status === 'paid' ? 'Pagado' : `<button class="btn sm" data-cpay="${esc(r.id)}">Marcar pagado</button>`}</td></tr>`; }).join('')}
-      </tbody></table></div>` : `<p class="mut">No hay rappel de colaboradores de ${a.getFullYear() - 1}.</p>`}</div>`;
+      </tbody></table></div>` : `<p class="mut">No hay rappel de colaboradores de ${a.getFullYear() - 1}.</p>`}</div>` : `<p class="mut small" style="max-width:760px;margin-top:18px">Comisión de la empresa, comisión del concierge externo y suplemento de su colección privada; en las cancelaciones con gastos, su parte de esos gastos. Importes sin IVA: la empresa lo factura según su forma de facturar.</p>`}`;
+  const csvH = prov ? SETTLE_HEAD : CO_HEAD, csvR = l => prov ? settleRows(l, svcName) : coRows(l, svcName), tag = freq === 'weekly' ? 'semana-' + key : month;
   $$('[data-cpay]').forEach(x => x.onclick = async () => { try { await q(sb.rpc('collab_rappel_pay', { p_id: x.dataset.cpay })); toast('Rappel del colaborador pagado'); render(); } catch (e) { fail(e); } });
   $('#rap-calc')?.addEventListener('click', async () => { try { const n = await q(sb.rpc('rappel_calc', { p_year: a.getFullYear() - 1 })); toast(`Rappel calculado para ${n} proveedores`); render(); } catch (e) { fail(e); } });
-  $$('[data-mo]').forEach(x => x.onclick = () => { S.payMonth = x.dataset.mo; render(); });
-  $$('[data-pcsv]').forEach(x => x.onclick = () => { const p = provs.find(y => y.id === x.dataset.pcsv); downloadCsv(`liquidacion-${month}-${p.name.replace(/[^\w]+/g, '-')}.csv`, SETTLE_HEAD, settleRows(p.l, svcName)); });
-  $('#all-csv')?.addEventListener('click', () => downloadCsv(`liquidaciones-${month}.csv`, ['Proveedor', ...SETTLE_HEAD], provs.flatMap(p => settleRows(p.l, svcName).map(r => [p.name, ...r]))));
+  $$('[data-pk]').forEach(x => x.onclick = () => { S.payKind = x.dataset.pk; render(); });
+  $$('[data-pf]').forEach(x => x.onclick = () => { S.payFreq = x.dataset.pf; render(); });
+  $$('[data-per]').forEach(x => x.onclick = () => { if (freq === 'weekly') S.payWeek = x.dataset.per; else S.payMonth = x.dataset.per; render(); });
+  $$('[data-pcsv]').forEach(x => x.onclick = () => { const p = list.find(y => y.id === x.dataset.pcsv); downloadCsv(`liquidacion-${tag}-${p.name.replace(/[^\w]+/g, '-')}.csv`, csvH, csvR(p.l)); });
+  $('#all-csv')?.addEventListener('click', () => downloadCsv(`liquidaciones-${prov ? 'proveedores' : 'empresas'}-${tag}.csv`, [prov ? 'Proveedor' : 'Empresa', ...csvH], list.flatMap(p => csvR(p.l).map(r => [p.name, ...r]))));
   $$('[data-pay]').forEach(x => x.onclick = async () => {
-    const p = provs.find(y => y.id === x.dataset.pay), last = new Date(b.getTime() - 864e5);
-    const note = [p.fees ? `Gasto de devolución de reservas canceladas por el proveedor: ${eur(p.fees)} (${p.feeL.map(x => x.ref).join(', ')})` : '', p.rap ? `Rappel descontado: ${p.rapUse.map(x => `${x.year} ${eur(x.use)}`).join(', ')}` : ''].filter(Boolean).join(' · ') || null;
-    const row = { provider_id: p.id, amount: Math.max(0, Math.round(p.net * 100) / 100), gross_amount: Math.round(p.amount * 100) / 100, fees_amount: p.fees, rappel_amount: p.rap, note, currency: 'EUR', status: 'paid', period_from: month + '-01', period_to: ymd(last), bookings_count: p.l.length, paid_at: new Date().toISOString(), reference: $(`[data-pref="${p.id}"]`).value.trim() || null };
+    const p = list.find(y => y.id === x.dataset.pay);
+    const note = [p.fees ? `Gasto de devolución de reservas canceladas por el proveedor: ${eur(p.fees)} (${p.feeL.map(x => x.ref.replace(' · gasto de devolución', '')).join(', ')})` : '', p.rap ? `Rappel descontado: ${p.rapUse.map(x => `${x.year} ${eur(x.use)}`).join(', ')}` : ''].filter(Boolean).join(' · ') || null;
+    const row = { provider_id: p.id, kind, frequency: freq, items: p.l.map(r => r.ref), amount: Math.max(0, Math.round(p.net * 100) / 100), gross_amount: Math.round(p.amount * 100) / 100, fees_amount: p.fees, rappel_amount: p.rap, note, currency: 'EUR', status: 'paid', period_from: key, period_to: ymd(addD(b, -1)), bookings_count: p.l.length, paid_at: new Date().toISOString(), reference: $(`[data-pref="${p.id}"]`).value.trim() || null };
     try { if (p.pay) await q(sb.from('payouts').update(row).eq('id', p.pay.id)); else await q(sb.from('payouts').insert(row));
       for (const r of p.rapUse) await q(sb.rpc('rappel_apply', { p_id: r.id, p_amount: r.use }));
       toast('Liquidación marcada como pagada'); render(); } catch (e) { fail(e); }
