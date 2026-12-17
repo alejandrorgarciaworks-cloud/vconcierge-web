@@ -1,0 +1,45 @@
+{
+  "appId": "es.vconcierge.app",
+  "appName": "V Concierge",
+  "webDir": "www",
+  "server": {
+    "url": "https://vconcierge.es",
+    "allowNavigation": [
+      "vconcierge.es",
+      "www.vconcierge.es",
+      "gqwismkvvzzmpxkjrjzh.supabase.co",
+      "checkout.stripe.com",
+      "*.stripe.com",
+      "*.stripe.network",
+      "sis.redsys.es",
+      "sis-t.redsys.es"
+    ],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b0a08",
+    "scheme": "V Concierge",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b0a08",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0b0a08",
+      "overlaysWebView": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
+}

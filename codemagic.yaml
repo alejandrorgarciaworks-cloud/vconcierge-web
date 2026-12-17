@@ -1,0 +1,99 @@
+# V Concierge · App de iPhone, iPad y Mac compilada en la nube (Codemagic, Mac M2).
+# La app está en la carpeta app/. Los cambios de la web (carpeta web/) no lanzan compilaciones.
+#
+# Dos flujos:
+#  1. «Comprobar que compila»: no necesita cuenta de Apple. Compila para el simulador y confirma que el
+#     proyecto está sano. Se lanza a mano desde Codemagic (Start new build).
+#  2. «TestFlight»: necesita la cuenta de Apple Developer de la empresa. Firma, compila y sube a TestFlight.
+#     Antes de usarlo:
+#       a) Codemagic → Team settings → Integrations → App Store Connect: añade la clave de API de
+#          App Store Connect con el nombre «V Concierge ASC».
+#       b) Crea la app en App Store Connect con el identificador es.vconcierge.app.
+#       c) Pon abajo, en APP_STORE_APPLE_ID, su ID de Apple (App Store Connect → la app → Información de la app).
+#       d) Quita el # de las líneas de «triggering» si quieres que compile sola al cambiar la app.
+
+workflows:
+  ios-check:
+    name: V Concierge iOS · Comprobar que compila (sin cuenta de Apple)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    working_directory: app
+    environment:
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Instalar dependencias
+        script: npm ci
+      - name: Sincronizar Capacitor con iOS
+        script: npx cap sync ios
+      - name: Compilar para el simulador (sin firmar)
+        script: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+    publishing:
+      email:
+        recipients:
+          - info@vconcierge.es
+        notify:
+          success: true
+          failure: true
+
+  ios-testflight:
+    name: V Concierge iOS · TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: app
+    integrations:
+      app_store_connect: V Concierge ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: es.vconcierge.app
+      node: 24
+      xcode: latest
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        APP_STORE_APPLE_ID: "" # ← el ID de Apple de la app (solo números)
+    # triggering:
+    #   events: [push]
+    #   branch_patterns:
+    #     - pattern: main
+    # when:
+    #   changeset:
+    #     includes:
+    #       - "app/"
+    scripts:
+      - name: Comprobar la configuración
+        script: |
+          if [ -z "$APP_STORE_APPLE_ID" ]; then
+            echo "Falta APP_STORE_APPLE_ID en codemagic.yaml (ID de Apple de la app en App Store Connect)."
+            exit 1
+          fi
+      - name: Instalar dependencias
+        script: npm ci
+      - name: Sincronizar Capacitor con iOS
+        script: npx cap sync ios
+      - name: Preparar las firmas
+        script: xcode-project use-profiles
+      - name: Número de compilación
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          cd ios/App && agvtool new-version -all $((LATEST + 1))
+      - name: Compilar la app (.ipa)
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+      email:
+        recipients:
+          - info@vconcierge.es
+        notify:
+          success: true
+          failure: true
