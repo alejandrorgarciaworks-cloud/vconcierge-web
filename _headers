@@ -1,0 +1,30 @@
+# Cabeceras de seguridad para Netlify (se aplican a toda la web).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://gqwismkvvzzmpxkjrjzh.supabase.co wss://gqwismkvvzzmpxkjrjzh.supabase.co; media-src 'self' blob: https://gqwismkvvzzmpxkjrjzh.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://sis.redsys.es https://sis-t.redsys.es:25443; object-src 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+
+# El service worker y la configuración siempre frescos, para que las actualizaciones lleguen enseguida.
+/sw.js
+  Cache-Control: no-cache
+/config.js
+  Cache-Control: no-cache
+
+# Tipografías y librería de Supabase con versión fija: se pueden guardar mucho tiempo.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Vínculo de la app de Android (es.vconcierge.app) con la web
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+
+# Vídeos y carteles de la felicitación: fijos, se pueden guardar una semana.
+/felicitacion/video/*
+  Cache-Control: public, max-age=604800

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Felices fiestas · V Concierge</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0a08">
+<meta name="description" content="Felicitación de V Concierge, el concierge privado de Ibiza.">
+<meta property="og:title" content="Felices fiestas · V Concierge">
+<meta property="og:description" content="Nuestra felicitación en menos de un minuto.">
+<meta property="og:image" content="https://vconcierge.es/img/og.jpg">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/dm-sans-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link href="/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0a08;--card:#16130e;--line:#332c1f;--gold:#d4af5f;--gold2:#e9cf8e;--ink:#f1e7cf;--mut:#b3a383}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif}
+a{color:var(--gold2)}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,16px)}
+header{border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;justify-content:space-between;min-height:68px;gap:12px}
+.hd img{height:38px;width:auto;display:block}
+.lang{font-size:14px;color:var(--mut);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.lang:hover{color:var(--gold2);border-color:var(--gold)}
+main.wrap{padding-top:40px;padding-bottom:64px}
+.kick{letter-spacing:.24em;text-transform:uppercase;color:var(--gold);font-size:13px;margin:0 0 10px}
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(36px,6vw,60px);line-height:1.05;margin:0 0 12px;color:var(--gold2)}
+.lead{color:var(--mut);font-size:18px;max-width:46em;margin:0 0 28px}
+.player{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.player video{display:block;width:100%;height:100%;background:#000}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 22px;border-radius:999px;border:1px solid var(--gold);background:var(--gold);color:#1a1408;font:600 15px "DM Sans",sans-serif;text-decoration:none}
+.btn:hover{background:var(--gold2)}
+.btn.ghost{background:none;color:var(--gold2)}.btn.ghost:hover{background:var(--card)}
+.soon{border:1px solid var(--line);border-radius:14px;padding:48px 28px;text-align:center;background:var(--card)}
+.soon h1{margin-bottom:8px}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:22px 0 40px}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+</style>
+</head>
+<body>
+<header><div class="wrap hd">
+  <a href="/" aria-label="V Concierge"><img src="/img/logo-horizontal.svg" alt="V Concierge" width="180" height="38"></a>
+  <a class="lang" id="lang" href="#" hidden>English</a>
+</div></header>
+
+<main class="wrap">
+  <section id="soon" class="soon" hidden>
+    <p class="kick" data-t="kick">V Concierge · Ibiza</p>
+    <h1 data-t="soonTitle">Muy pronto</h1>
+    <p class="lead" style="margin:0 auto" data-t="soonText">Nuestra felicitación estará disponible a partir del 21 de diciembre.</p>
+    <div class="cta" style="justify-content:center"><a class="btn ghost" href="/" data-t="home">Ir a vconcierge.es</a></div>
+  </section>
+
+  <section id="show" hidden>
+    <p class="kick" data-t="kick">V Concierge · Ibiza</p>
+    <h1 id="title"></h1>
+    <p class="lead" id="lead"></p>
+    <div class="player">
+      <video id="vid" controls playsinline preload="metadata"></video>
+    </div>
+    <div class="cta">
+      <a class="btn" id="cta1" href="/"></a>
+      <a class="btn ghost" id="cta2" href="https://wa.me/34696201869" rel="noopener"></a>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span data-t="foot">V Concierge · Ibiza · Abrimos en febrero de 2027</span> ·
+  <a href="mailto:info@vconcierge.es">info@vconcierge.es</a> ·
+  <a href="https://wa.me/34696201869" rel="noopener">WhatsApp +34 696 20 18 69</a>
+</div></footer>
+
+<script src="/felicitacion/felicitacion.js"></script>
+</body>
+</html>

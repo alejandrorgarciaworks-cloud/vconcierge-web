@@ -1,0 +1,7 @@
+# Netlify publica la carpeta raíz tal cual: no hay paso de compilación.
+[build]
+  publish = "."
+  command = ""
+
+[build.processing]
+  skip_processing = true

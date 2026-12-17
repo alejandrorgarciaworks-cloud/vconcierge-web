@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "es.vconcierge.app",
+    "sha256_cert_fingerprints": ["0F:F6:2D:DE:A4:E0:42:30:A5:A5:28:D0:DA:C3:6F:8D:48:91:CF:FD:19:13:AF:53:3D:22:23:4D:6A:12:B4:79"]
+  }
+}]

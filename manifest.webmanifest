@@ -1,0 +1,80 @@
+{
+  "id": "/",
+  "name": "V Concierge",
+  "short_name": "V Concierge",
+  "description": "Tu concierge privado en Ibiza: villas, yates, chófer, restaurantes, mesas VIP, eventos y experiencias a medida.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0a08",
+  "theme_color": "#0b0a08",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mis entradas",
+      "url": "./#/cuenta/entradas",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Last minute",
+      "url": "./#/last-minute",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "categories": [
+    "travel",
+    "lifestyle"
+  ],
+  "screenshots": [
+    {
+      "src": "img/app/1-inicio.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Ibiza, exactamente como la imaginas"
+    },
+    {
+      "src": "img/app/2-villa.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Villas privadas con piscina y vistas"
+    },
+    {
+      "src": "img/app/5-membresia.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Membresía V Concierge"
+    }
+  ]
+}

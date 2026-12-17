@@ -1,0 +1,7 @@
+/.well-known/assetlinks.json  /assetlinks.json  200
+# Los dominios .eu llevan siempre a vconcierge.es (mismo camino)
+https://vconcierge.eu/*      https://vconcierge.es/:splat 301!
+https://www.vconcierge.eu/*  https://vconcierge.es/:splat 301!
+
+# Enlace de invitación a la colección privada de una empresa: /h/<nombre>
+/h/*  /h/index.html  200
