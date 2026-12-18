@@ -2,3 +2,5 @@
 -- external_mode 'direct': el cliente compra en la web del proveedor; V Concierge cobra external_commission_pct (mínimo 5 %),
 -- el proveedor declara las ventas cada mes (declare_external_sale), la oficina confirma (confirm_external_sale)
 -- y factura en serie E (issue_external_sales_invoices). Cada clic lleva vc_ref (track_referral).
+-- 18 dic (tarde): colaborador_externo_50_neto (referral_mode 'external') y llegada_y_contacto_de_la_reserva
+-- (service_arrival, profiles.notify_whatsapp, booking_arrival). client-mail v8 y push-send v6 desplegadas.

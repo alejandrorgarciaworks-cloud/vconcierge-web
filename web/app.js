@@ -1746,6 +1746,16 @@ async function viewBooking(id, seq) {
     q(sb.from('booking_handover').select('*').eq('booking_id', b.id)), q(sb.from('organizations').select('trade_name').eq('id', b.provider_id).maybeSingle()),
     q(sb.from('ses_communications').select('*').eq('booking_id', b.id)).catch(() => [])]) : [[], [], null, []];
   S.hand = hand; S.bdocs = bdocs; S.bsvc = svc || {};
+  const arr = ['awaiting_payment', 'paid', 'completed'].includes(b.status) ? ((await q(sb.rpc('booking_arrival', { p_booking: b.id })).catch(() => []))[0] || null) : null;
+  const tel = (arr?.contact_phone || '').replace(/[^0-9+]/g, '');
+  const arrBox = arr ? `<div class="box" style="margin-bottom:18px"><h3 style="margin-top:0">Cómo llegar</h3>
+      ${arr.address ? `<div class="tot"><span>Dónde</span><span>${esc(arr.address)}</span></div>` : ''}
+      ${arr.maps_url ? `<p><a class="btn sm" href="${esc(arr.maps_url)}" target="_blank" rel="noopener">Abrir en el mapa</a></p>` : ''}
+      ${arr.how_to_get ? `<p class="small" style="white-space:pre-line">${esc(arr.how_to_get)}</p>` : ''}
+      ${arr.contact_name || tel ? `<div class="tot"><span>Te recibe</span><span>${esc([arr.contact_name, arr.contact_role].filter(Boolean).join(' · '))}</span></div>` : ''}
+      ${tel ? `<p class="row"><a class="btn ghost sm" href="tel:${esc(tel)}">Llamar</a><a class="btn ghost sm" href="https://wa.me/${esc(tel.replace(/^\+/, ''))}" target="_blank" rel="noopener">WhatsApp</a></p>` : ''}
+      ${arr.notes ? `<p class="small" style="white-space:pre-line"><b>Detalles</b><br>${esc(arr.notes)}</p>` : ''}
+      ${arr.full_info ? '' : '<p class="mut small">El contacto de quien te recibe y los detalles de llegada aparecen al confirmar el pago.</p>'}</div>` : '';
   // En tus propias reservas ves y haces lo mismo que cualquier cliente, aunque seas administrador
   const side = prov ? 'provider' : (mine || compM) ? 'client' : adm ? 'admin' : null;
   const undo = b.status === 'cancelled' && (prov || compM || adm) ? ((await q(sb.rpc('booking_undo_check', { p_booking: b.id })))[0] || null) : null;
@@ -1785,6 +1795,8 @@ async function viewBooking(id, seq) {
     ${adm && b.status === 'awaiting_payment' && JET_CATS.has(svc?.category_id) ? `<div class="box" style="margin-bottom:18px"><h3 style="margin-top:0">Registrar pago del vuelo</h3><p class="mut small">Cuando llegue la transferencia o el cobro por el TPV del banco, márcalo aquí con su referencia. La reserva pasa a pagada y se avisa al cliente y al operador.</p>
       <div class="row"><select id="jb-m" aria-label="Medio de pago"><option value="transferencia">Transferencia</option><option value="tpv">TPV del banco</option></select><input id="jb-r" placeholder="Referencia del pago" maxlength="80"><button class="btn sm" type="button" id="jb-go">Marcar como pagado</button></div></div>` : ''}
     ${b.status === 'paid' && mine ? `<p class="note">Pago recibido. Gracias: tu reserva está pagada.</p>` : ''}
+    ${arrBox}
+    ${(mine || compM) && ['paid', 'completed'].includes(b.status) ? `<div class="box" style="margin-bottom:18px"><h3 style="margin-top:0">¿Te preparamos el resto del viaje?</h3><p class="mut small">Tu concierge puede diseñarte un plan a medida: mesas, barcos, noche, traslados y experiencias privadas. Te envía una propuesta en menos de 24 horas.</p><p><a class="btn sm" href="#/a-medida">Pedir un plan a medida</a></p></div>` : ''}
     ${b.status === 'cancelled' && mine && /Plaza ocupada/i.test(b.cancel_reason || '') ? `<div class="box" id="lost-box" style="margin-bottom:18px"><h3 style="margin-top:0">Otro cliente ha pagado antes esta fecha</h3>
       <p class="mut small">No se te ha cobrado nada. Te proponemos opciones parecidas que siguen libres esas fechas.</p><div id="lost-alts"><p class="mut small">Buscando alternativas…</p></div>
       <div class="row"><button class="btn" type="button" id="lost-talk">Hablar con mi concierge</button></div></div>` : ''}
@@ -2159,9 +2171,10 @@ function viewProviderSignup() {
 async function serviceEditor(org, id, head, seq) {
   await loadCatalog();
   let s = { category_id: S.cats[0]?.id, open_from: S.cats[0]?.open_from, open_to: S.cats[0]?.open_to, price_unit: S.cats[0]?.default_unit || 'service', booking_mode: 'on_request', exclusive: !!S.cats[0]?.exclusive_by_default, extras: [], status: 'draft', min_units: 1 };
-  let media = [], prices = [], blocks = [];
+  let media = [], prices = [], blocks = [], arv = {};
   if (id) {
     s = await q(sb.from('services').select(SVC_COLS).eq('id', id).single());
+    arv = (await q(sb.from('service_arrival').select('*').eq('service_id', id).maybeSingle()).catch(() => null)) || {};
     [media, prices, blocks] = await Promise.all([
       q(sb.from('service_media').select('*').eq('service_id', id).order('sort')),
       q(sb.from('service_prices').select('*').eq('service_id', id).order('starts_on')),
@@ -2190,6 +2203,16 @@ async function serviceEditor(org, id, head, seq) {
       <label class="chk"><input type="checkbox" id="f-fix"${Array.isArray(s.start_times) && s.start_times.length ? ' checked' : ''}>Hora de inicio fija por programación (el cliente no elige la hora)</label>
       <label id="f-fixw" ${Array.isArray(s.start_times) && s.start_times.length ? '' : 'hidden'}>Horas de inicio (separadas por comas)<input id="f-fixt" placeholder="10:00, 16:00" value="${esc((s.start_times || []).map(t => String(t).slice(0, 5)).join(', '))}"></label>
       <p class="mut small" style="margin-top:-6px">Para salidas de barco, excursiones, cenas con espectáculo… Con una sola hora, el servicio empieza siempre a esa hora; con varias, el cliente elige una de ellas. Sin marcar, el cliente elige la hora dentro del horario de reserva.</p>
+      <fieldset class="small" style="margin:0 0 14px"><legend>Llegada y contacto</legend>
+        <p class="mut small" style="margin-top:0">Solo lo ve el cliente con reserva: la dirección y el mapa al confirmarla; cómo llegar, quién le recibe y los detalles cuando la paga. Le llega por email, aviso en el móvil y WhatsApp, y queda en su reserva.</p>
+        <label>Dirección o punto de encuentro<input id="f-ad" maxlength="300" value="${esc(arv.address || '')}" placeholder="Marina Botafoch, pantalán 4, Ibiza"></label>
+        <label>Enlace del mapa (opcional)<input id="f-am" type="url" maxlength="500" value="${esc(arv.maps_url || '')}" placeholder="https://maps.app.goo.gl/…"></label>
+        <label>Cómo llegar<textarea id="f-ah" maxlength="1500" placeholder="Aparcamiento, acceso, a quién preguntar al llegar…">${esc(arv.how_to_get_es || '')}</textarea></label>
+        <label>Cómo llegar (inglés)<textarea id="f-ahe" maxlength="1500">${esc(arv.how_to_get_en || '')}</textarea></label>
+        <div class="grid2"><label>Quién recibe al cliente<input id="f-acn" maxlength="120" value="${esc(arv.contact_name || '')}" placeholder="Nombre"></label><label>Cargo<input id="f-acr" maxlength="120" value="${esc(arv.contact_role || '')}" placeholder="Capitán, jefe de sala, anfitrión…"></label></div>
+        <label>Teléfono de contacto el día del servicio<input id="f-acp" type="tel" maxlength="25" value="${esc(arv.contact_phone || '')}" placeholder="+34 600 000 000"></label>
+        <label>Detalles para el cliente<textarea id="f-an" maxlength="1500" placeholder="Código de vestimenta, qué traer, hora de llegada recomendada…">${esc(arv.notes_es || '')}</textarea></label>
+        <label>Detalles (inglés)<textarea id="f-ane" maxlength="1500">${esc(arv.notes_en || '')}</textarea></label></fieldset>
       ${isAdmin() ? `<fieldset class="small" style="margin:0 0 14px" id="f-xw"${s.category_id === 'vip-tables' ? '' : ' hidden'}><legend>Oficina · mesas VIP que el sitio solo vende en su web</legend>
         <label>Cómo se reserva<select id="f-xm">${opt({ '': 'En V Concierge (normal)', agent: 'Lo reserva el concierge como agencia', code: 'Enlace a su web con nuestro código', direct: 'Su propia web, con comisión (mínimo 5 %)' }, s.external_mode || '')}</select></label>
         <label>Enlace de reserva con el código de V Concierge ya incluido<input id="f-xu" type="url" placeholder="https://…?aff=…" value="${esc(s.external_url || '')}"></label>
@@ -2255,6 +2278,11 @@ async function serviceEditor(org, id, head, seq) {
     try {
       if (id) await q(sb.from('services').update(row).eq('id', id));
       else { const n = await q(sb.from('services').insert(row).select('id').single()); id = n.id; }
+      const av = k => ($('#' + k)?.value || '').trim() || null;
+      const arow = { service_id: id, address: av('f-ad'), maps_url: av('f-am'), how_to_get_es: av('f-ah'), how_to_get_en: av('f-ahe'), contact_name: av('f-acn'), contact_role: av('f-acr'), contact_phone: av('f-acp'), notes_es: av('f-an'), notes_en: av('f-ane'), updated_at: new Date().toISOString() };
+      if (Object.entries(arow).some(([k, x]) => !['service_id', 'updated_at'].includes(k) && x) || arv.service_id) {
+        try { await q(sb.from('service_arrival').upsert(arow)); } catch (er) { fail(er, 'Servicio guardado, pero revisa «Llegada y contacto»: el enlace del mapa debe empezar por https:// y el teléfono solo lleva números'); b.disabled = false; return; }
+      }
       toast(row.status === 'pending_review' ? 'Guardado y enviado a revisión' : 'Servicio guardado');
       S.catalog = null; location.hash = '#/panel/servicio/' + id; render();
     } catch (e) { fail(e); b.disabled = false; }
@@ -3861,6 +3889,7 @@ async function viewAccount(sec, seq) {
     frame(`<h1>Notificaciones e idioma</h1><form class="form" id="pf">
       <label>Idioma<select id="pf-l">${LANGS.map(([k, n]) => `<option value="${k}"${k === getLang() ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="pf-e"${p.notify_email !== false ? ' checked' : ''}>Avisos por email de mis reservas y pagos</label>
+      <label class="chk"><input type="checkbox" id="pf-w"${p.notify_whatsapp ? ' checked' : ''}>Recibir por WhatsApp los datos de mis reservas pagadas (al teléfono de mis datos personales)</label>
       <label class="chk"><input type="checkbox" id="pf-m"${p.marketing_ok ? ' checked' : ''}>Quiero recibir ofertas, last minute y novedades</label>
       <button class="btn">Guardar</button></form>
       <div class="box form" style="margin-top:28px" id="pf-push"></div>`);
@@ -3876,7 +3905,7 @@ async function viewAccount(sec, seq) {
     $('#pf').onsubmit = async ev => {
       ev.preventDefault(); const l = $('#pf-l').value;
       try {
-        await q(sb.from('profiles').update({ lang: l, notify_email: $('#pf-e').checked, marketing_ok: $('#pf-m').checked }).eq('id', S.user.id));
+        await q(sb.from('profiles').update({ lang: l, notify_email: $('#pf-e').checked, notify_whatsapp: $('#pf-w').checked, marketing_ok: $('#pf-m').checked }).eq('id', S.user.id));
         await loadUser(); saveLang(l); startI18n(l); toast('Preferencias guardadas'); render();
       } catch (e) { fail(e); }
     };
@@ -4671,7 +4700,7 @@ async function viewCompany(tab, seq) {
     if (seq !== renderSeq) return;
     app.innerHTML = head + `<div class="box" style="margin-bottom:24px;max-width:640px"><h3 style="margin-top:0">Tus condiciones</h3>
       <div class="tot"><span>Descuento para tus clientes</span><span>${Number(priv?.client_discount_pct || 0)} %</span></div>
-      <div class="tot"><span>Comisión para tu empresa</span><span>${priv?.referral_mode === 'pct' ? Number(priv?.referral_pct || 0) + ' %' : priv?.referral_mode === 'thirds' ? 'Un tercio de la ganancia neta' : Number(priv?.referral_pct ?? 12) + ' % de cada reserva del catálogo; con la colección privada activa, el 50 % de la ganancia neta'}</span></div>
+      <div class="tot"><span>Comisión para tu empresa</span><span>${priv?.referral_mode === 'pct' ? Number(priv?.referral_pct || 0) + ' %' : priv?.referral_mode === 'thirds' ? 'Un tercio de la ganancia neta' : priv?.referral_mode === 'external' ? 'El 50 % de la ganancia neta de V Concierge en cada reserva de tus clientes' : Number(priv?.referral_pct ?? 12) + ' % de cada reserva del catálogo; con la colección privada activa, el 50 % de la ganancia neta'}</span></div>
       <div class="tot"><span>Rappel anual de colaborador</span><span>${Number(priv?.collab_rappel_pct ?? 2)} %</span></div>
       <p class="mut small" style="margin:10px 0 0">Las fija V Concierge. Se aplican a las reservas que haces para tus clientes (no a las ofertas last minute, salvo la comisión). La comisión se liquida cada mes por las reservas pagadas. El rappel se calcula en enero, por cada proveedor, sobre las ventas netas del año anterior que le trajiste (reservas completadas, sin IVA ni devoluciones), y se paga en cuanto el proveedor abona su rappel a V Concierge.</p></div>${crs.length ? `<div class="box" style="margin-bottom:24px;max-width:640px"><h3 style="margin-top:0">Tu rappel anual</h3>${crs.map(r => `<div class="tot"><span>${r.year} · ${esc(r.prov)} · ${eur(r.net_sales)} × ${esc(r.pct)} %</span><span>${eur(r.amount)} · ${r.status === 'paid' ? 'Pagado' : 'Pendiente'}</span></div>`).join('')}</div>` : ''}` + orgForm(org, priv || {});
     $('#of').onsubmit = async ev => { ev.preventDefault(); try { await saveOrg(org.id, 'company'); toast('Datos guardados'); await loadUser(); render(); } catch (e) { fail(e); } };
@@ -6921,11 +6950,12 @@ async function adminCompanies(head, seq) {
   if (seq !== renderSeq) return;
   const sum = (id, k) => bks.filter(b => b.company_id === id && ['paid', 'completed'].includes(b.status)).reduce((a, b) => a + Number(b[k] || 0), 0);
   app.innerHTML = head + `<p class="mut" style="max-width:720px">Agencias, hoteles y empresas que reservan para sus clientes. El descuento para sus clientes y la comisión de la empresa salen de la comisión de V Concierge: el proveedor cobra lo mismo.</p>
+    <p class="mut small" style="max-width:720px">Reparto «Colaborador externo»: personas o empresas que nos traen clientes, o a las que llevamos clientes, con contrato o sin él, y que no son proveedores, hoteles ni empresas con contrato de colaboración. Reciben siempre el 50 % de la ganancia neta de V Concierge (comisión menos descuentos y pasarela). Los hoteles y empresas con contrato siguen con «Automático».</p>
     ${orgs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Descuento clientes %</th><th>Comisión empresa %</th><th>Reparto</th><th>Rappel colaborador %</th><th class="n">Vendido</th><th class="n">Comisión a pagar</th><th class="n">Suplementos a pagar</th><th></th></tr></thead><tbody>
     ${orgs.map(o => { const p = privs.find(x => x.org_id === o.id) || {}; return `<tr><td>${esc(o.trade_name)}<br><span class="mut small">${esc(o.city)}</span></td><td>${esc(p.tax_id)}</td><td>${esc(p.billing_email)} ${esc(p.phone)}</td><td>${st(o.status, OST)}</td>
       <td><input type="number" min="0" max="50" step="0.5" style="width:90px;margin:0" data-cd="${esc(o.id)}" value="${esc(p.client_discount_pct ?? '')}" placeholder="0" aria-label="Descuento de ${esc(o.trade_name)}"></td>
       <td><input type="number" min="0" max="50" step="0.5" style="width:90px;margin:0" data-cr="${esc(o.id)}" value="${esc(p.referral_pct ?? '')}" placeholder="0" aria-label="Comisión de ${esc(o.trade_name)}"></td>
-      <td><select style="margin:0" data-rm="${esc(o.id)}" aria-label="Reparto de ${esc(o.trade_name)}"><option value="half"${(p.referral_mode || 'half') === 'half' ? ' selected' : ''}>Automático: % fijo, o 50 % con suscripción</option><option value="pct"${p.referral_mode === 'pct' ? ' selected' : ''}>% fijo</option><option value="thirds"${p.referral_mode === 'thirds' ? ' selected' : ''}>Tercios (los trajimos nosotros)</option></select>
+      <td><select style="margin:0" data-rm="${esc(o.id)}" aria-label="Reparto de ${esc(o.trade_name)}"><option value="half"${(p.referral_mode || 'half') === 'half' ? ' selected' : ''}>Automático: % fijo, o 50 % con suscripción</option><option value="pct"${p.referral_mode === 'pct' ? ' selected' : ''}>% fijo</option><option value="thirds"${p.referral_mode === 'thirds' ? ' selected' : ''}>Tercios (los trajimos nosotros)</option><option value="external"${p.referral_mode === 'external' ? ' selected' : ''}>Colaborador externo: 50 % neto</option></select>
         ${p.referral_mode === 'thirds' ? `<select style="margin:6px 0 0" data-rp="${esc(o.id)}" aria-label="Concierge externo de ${esc(o.trade_name)}"><option value="">Sin concierge externo</option>${orgs.filter(x => x.id !== o.id).map(x => `<option value="${esc(x.id)}"${p.referral_partner_org === x.id ? ' selected' : ''}>${esc(x.trade_name)}</option>`).join('')}</select>` : ''}</td>
       <td><input type="number" min="0" max="10" step="0.5" style="width:90px;margin:0" data-crap="${esc(o.id)}" value="${esc(p.collab_rappel_pct ?? 2)}" aria-label="Rappel de colaborador de ${esc(o.trade_name)}"></td>
       <td class="n">${eur(sum(o.id, 'total'))}</td><td class="n">${eur(sum(o.id, 'referral_amount') + bks.filter(b => b.co_referral_org_id === o.id && ['paid', 'completed'].includes(b.status)).reduce((a, b) => a + Number(b.co_referral_amount || 0), 0))}</td>
