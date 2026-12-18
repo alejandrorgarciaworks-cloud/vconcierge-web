@@ -2367,13 +2367,14 @@ async function viewAdmin(tab, seq) {
   if (hasAdminRole() && !isAdmin()) { app.innerHTML = '<h1>Activa la verificación en dos pasos</h1><p class="mut" style="max-width:640px">Por seguridad, el panel de Plataforma solo funciona con la verificación en dos pasos activada. Actívala en un minuto con una app de autenticación en tu móvil.</p><p><a class="btn" href="#/cuenta/seguridad">Activar ahora</a></p>'; return; }
   if (!isAdmin()) { app.innerHTML = '<h1>Acceso restringido</h1><p class="mut">Esta zona es solo para el equipo de V Concierge.</p>'; return; }
   tab = tab || 'resumen';
-  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ['empleo', 'Trabaja con nosotros'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
+  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ['empleo', 'Trabaja con nosotros'], ['alarmas', 'Alarmas'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
   if (tab === 'comercial') { location.hash = '#/comercial'; return; }
   if (tab === 'personas') { location.hash = '#/empleado/personas'; return; }
   const head = `<h1>Plataforma</h1><nav class="tabs" aria-label="Plataforma">${T.map(([k, t]) => `<a href="#/admin/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   if (tab === 'actividad') { if (!S.roles.includes('owner')) { app.innerHTML = head + '<p class="note">El registro de actividad de la plataforma solo lo puede ver el propietario de V Concierge.</p>'; return; } app.innerHTML = head + '<div id="actb"><p class="mut vc-load" role="status">Cargando…</p></div>'; return activityView($('#actb'), { platform: true }, seq); }
   if (tab === 'chat') return adminChat(head, seq);
   if (tab === 'empleo') return adminJobs(head, seq);
+  if (tab === 'alarmas') return adminAlarms(head, seq);
   if (tab === 'lista-espera') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return adminWaitlist(head, seq); }
   if (tab === 'visitas') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return visitsView(head, seq, null); }
   if (tab === 'resumen') {
@@ -4001,6 +4002,22 @@ async function viewJobs(token, seq) {
   };
 }
 
+const ALK = { web_down: 'Web caída', server_errors: 'Fallos del servidor', cron_failed: 'Tareas automáticas', staff: 'Aviso del equipo', test: 'Prueba' };
+async function adminAlarms(head, seq) {
+  const rows = await q(sb.from('ops_alerts').select('*').order('created_at', { ascending: false }).limit(100));
+  if (seq !== renderSeq) return;
+  const unset = rows.some(r => /sin configurar/.test(r.send_error || ''));
+  app.innerHTML = head + `<h2>Alarmas de emergencia</h2>
+    <p class="mut" style="max-width:760px">Llegan al móvil de dirección con Pushover y se repiten cada minuto, durante una hora, hasta confirmarlas en la app. Saltan solas si la web deja de responder, si fallan varias funciones del servidor o tareas automáticas, y cuando alguien del equipo pulsa «Avisar a dirección».</p>
+    ${unset || !rows.length ? `<div class="note"><b>Para activarla</b> (una sola vez): instala Pushover en el móvil, crea una aplicación en pushover.net y guarda en Supabase (Edge Functions › Secrets) <code>PUSHOVER_APP_TOKEN</code> y <code>PUSHOVER_USER_KEY</code>. En la app, activa «Alertas críticas» para que suene en silencio. Después pulsa «Enviar alarma de prueba».</div>` : ''}
+    <p><button class="btn" type="button" id="al-test">Enviar alarma de prueba</button></p>
+    ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Aviso</th><th>Estado</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(fdt(r.created_at))}</td><td>${esc(ALK[r.kind] || r.kind)}</td><td><b>${esc(r.title)}</b><br><span class="small">${esc(r.message)}</span></td>
+      <td>${r.send_error ? `<span class="st cancelled">No enviada</span><br><span class="small mut">${esc(r.send_error)}</span>` : r.receipt ? st('active', { active: 'Enviada al móvil' }) : r.sent_at ? st('pending', { pending: 'Enviando…' }) : st('pending', { pending: 'Pendiente' })}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="note">Todavía no ha saltado ninguna alarma.</p>'}`;
+  $('#al-test').onclick = async ev => { ev.currentTarget.disabled = true; try { await q(sb.rpc('test_alert')); toast('Alarma de prueba enviada'); setTimeout(() => { if (seq === renderSeq) adminAlarms(head, seq); }, 4000); } catch (er) { fail(er); } };
+}
+
 async function adminJobs(head, seq, sub) {
   sub = ['candidaturas', 'ofertas', 'plantillas'].includes(sub) ? sub : 'candidaturas';
   const nav = `<nav class="tabs" aria-label="Trabaja con nosotros" style="margin-top:4px">${[['candidaturas', 'Candidaturas'], ['ofertas', 'Ofertas'], ['plantillas', 'Plantillas de respuesta']].map(([k, t]) => `<a href="#/admin/empleo" data-js="${k}"${k === sub ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
@@ -4257,12 +4274,35 @@ async function adminConciergeMarket(seq) {
 }
 
 // ===== Portal del concierge =====
+// «Avisar a dirección» (18 dic 2026): cualquier concierge o empleado puede despertar a dirección en una urgencia.
+// La alarma llega al móvil con Pushover en prioridad de emergencia y se repite hasta confirmarla.
+function sosBtn() {
+  return `<div class="sos" id="sos"><button class="btn bad sm" type="button" data-sos>Avisar a dirección</button> <span class="mut small">Solo urgencias: suena en el móvil de dirección aunque esté en silencio o durmiendo.</span></div>`;
+}
+document.addEventListener('click', async e => {
+  const open = e.target.closest?.('[data-sos]'), send = e.target.closest?.('[data-sos-send]'), cancel = e.target.closest?.('[data-sos-cancel]');
+  const box = $('#sos'); if (!box) return;
+  if (open) {
+    box.innerHTML = `<form class="box form" id="sos-f" style="margin:0"><h2 style="margin-top:0">Avisar a dirección</h2>
+      <label>¿Qué pasa? Cuéntalo en una o dos frases<textarea id="sos-m" maxlength="900" required placeholder="Ejemplo: no funcionan los pagos con tarjeta y hay un cliente esperando en recepción."></textarea></label>
+      <p class="row"><button class="btn bad" type="button" data-sos-send>Enviar alarma</button> <button class="btn ghost" type="button" data-sos-cancel>Cancelar</button></p>
+      <p class="mut small">Úsalo solo si no puede esperar a mañana. Para lo demás, escribe en Conversaciones.</p></form>`;
+    $('#sos-m').focus();
+  } else if (cancel) { box.outerHTML = sosBtn(); }
+  else if (send) {
+    const m = ($('#sos-m')?.value || '').trim(); if (m.length < 5) return toast('Cuenta brevemente qué pasa', true);
+    send.disabled = true;
+    try { await q(sb.rpc('raise_alert', { p_message: m })); box.innerHTML = '<p class="note" role="status">Alarma enviada. Dirección la recibirá en el móvil ahora mismo.</p>'; }
+    catch (er) { fail(er); send.disabled = false; }
+  }
+});
+
 async function viewConciergePortal(tab, seq) {
   if (needLogin()) return;
   if (!isConcierge()) { app.innerHTML = '<h1>Acceso restringido</h1><p class="mut">Esta zona es para los concierges de V Concierge.</p>'; return; }
   const c = S.conc; tab = tab || (c.kind === 'external' ? 'ofertas' : 'clientes');
   const T = [...(c.destination_id ? [['ofertas', 'Solicitudes de mi ciudad']] : []), ['clientes', 'Mis clientes'], ['mensajes', 'Mensajes'], ['solicitudes', 'Solicitudes'], ['reservas', 'Reservas'], ['ficha', 'Mi ficha']];
-  const head = `<div class="row">${avatar(c, 1)}<h1 style="margin:0">${esc(c.name)}</h1></div><nav class="tabs" aria-label="Concierge">${T.map(([k, t]) => `<a href="#/concierge/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const head = `<div class="row">${avatar(c, 1)}<h1 style="margin:0">${esc(c.name)}</h1></div><nav class="tabs" aria-label="Concierge">${T.map(([k, t]) => `<a href="#/concierge/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${sosBtn()}`;
   app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>';
   if (tab === 'ofertas') return conciergeMarket(head, c, seq);
   const asg = await q(sb.from('client_concierge').select('client_id,assigned_at').eq('concierge_id', c.id));
@@ -6313,7 +6353,7 @@ async function viewEmp(tab, arg, seq) {
     ...(own ? [['datos', 'Mis datos']] : []), ...(isMgr() ? [['aprobaciones', 'Aprobaciones']] : []), ...(isHR() ? [['personas', 'Gestión de personas']] : [])];
   if (!T.some(([k]) => k === tab)) tab = T[0][0];
   const head = `<h1>Portal del empleado</h1>${S.emp ? `<p class="mut">${esc(S.emp.full_name)} · ${esc(DEPT[S.emp.department])}${S.emp.hr_role !== 'employee' ? ' · ' + esc(HRROLE[S.emp.hr_role]) : ''}</p>` : ''}
-    <nav class="tabs" aria-label="Portal del empleado">${T.map(([k, t]) => `<a href="#/empleado/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+    <nav class="tabs" aria-label="Portal del empleado">${T.map(([k, t]) => `<a href="#/empleado/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${sosBtn()}`;
   app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>';
   const F = { inicio: empHome, fichaje: empClockTab, ausencias: empLeave, turnos: empShifts, documentos: empDocs, gastos: empExpenses, comunicados: empNews, directorio: empDirectory,
     formacion: empTraining, solicitudes: empRequests, etico: empEthicsAdmin, datos: empMe, aprobaciones: empApprovals, personas: empPeople }[tab];

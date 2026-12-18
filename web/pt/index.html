@@ -53,6 +53,10 @@ input,select,textarea{display:block;width:100%;margin-top:6px;padding:11px 12px;
 textarea{min-height:96px;resize:vertical}
 input[type=checkbox]{display:inline;width:auto;margin:0 8px 0 0;accent-color:var(--gold)}
 .chk{display:flex;align-items:center;color:var(--ink);font-size:15px}
+input[type=radio]{display:inline;width:auto;margin:0 8px 0 0;accent-color:var(--gold)}
+.chk{align-items:flex-start;line-height:1.45;margin:8px 0}
+.chk>input[type=checkbox],.chk>input[type=radio]{flex:none;width:18px;height:18px;margin:1px 10px 0 0;padding:0}
+[dir=rtl] .chk>input[type=checkbox],[dir=rtl] .chk>input[type=radio]{margin:1px 0 0 10px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
 .form{max-width:640px}
 fieldset{border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 4px;margin:0 0 18px}
@@ -316,7 +320,65 @@ p.desc{white-space:pre-line}
 .feat-prices{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.feat-prices>div{flex:1;min-width:150px;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.feat-prices b{font-size:1.25rem;color:var(--gold)}.feat-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.feat-pick select,.feat-pick input{width:auto;min-width:0;padding:6px 8px}.feat-pick input{width:64px}
 .beta-box{border:1px solid var(--gold);border-radius:10px;padding:12px 14px;margin:12px 0;background:rgba(212,175,95,.07)}.beta-box b{color:var(--gold)}.beta-box a{color:var(--gold)}
 .night-cta{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}.night-cta .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;vertical-align:-3px;margin-inline-end:6px}.night-box{border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin:12px 0}.night-box legend{color:var(--gold);padding:0 6px}.night-row{padding:10px 8px;border-top:1px solid var(--line);border-radius:8px}.night-row:first-of-type{border-top:0}.night-name{margin:0 0 8px}.form .seg{display:flex;flex-wrap:wrap;gap:6px}.form .seg label{display:inline-flex;margin:0;cursor:pointer;position:relative}.form .seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0}.form .seg span{padding:7px 14px;border:1px solid var(--line);border-radius:999px;font-size:.9rem}.form .seg input:checked+span{background:var(--gold);color:#0B0A08;border-color:var(--gold)}.form .seg input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}.night-bud{margin-top:10px}.night-bud[hidden]{display:none!important}.night-row.flash{animation:nflash 1.8s ease}@keyframes nflash{0%,60%{background:rgba(212,175,95,.18)}100%{background:transparent}}
-.plan-svc{margin:6px 0 2px;font-size:14px}.plan-svc a{color:var(--gold2)}.plan-link{display:block;margin:6px 0 0;max-width:420px}.plan-link select{margin-top:4px;padding:6px 8px;font-size:13px}.direct-list{margin:0 0 10px;padding-inline-start:18px}.direct-list li{margin:3px 0}.plan-fix{margin:16px 0;border-color:var(--gold)}.pfix{padding:12px 0;border-top:1px solid var(--line)}.pfix:first-of-type{border-top:0;padding-top:4px}.pfix .row{gap:8px;flex-wrap:wrap}.fixed-time{cursor:default;color:var(--gold2);font-weight:600}/* 17 dic: menú compacto en móvil. Fila 1: logo, entrar o carrito, app e idioma. Filas 2-3: el menú principal (máximo dos filas). «Soy proveedor» pasa al pie. */@media(max-width:640px){header .wrap.hd{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:8px;padding-block:8px;min-height:0}header .hd .logo{margin-inline-end:auto}header .hd .logo img{height:30px;width:auto}#nav{display:contents}#nav>a,#nav>button{order:2;flex:1 1 auto;text-align:center;padding:6px 9px;font-size:13px;white-space:nowrap}#nav>a[href="#/entrar"],#nav>a.cartlnk,#nav>#install,#nav>.lg,#nav>.um{order:1;flex:0 0 auto}#nav>#install{padding:6px 10px;border:1px solid var(--line);border-radius:999px}#nav>a[href="#/panel"]{display:none}header .hd::after{content:"";order:1;flex-basis:100%;height:0}#nav>a.cartlnk>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}@media(max-width:400px){header .wrap.hd{column-gap:5px}#nav>a,#nav>button{padding:6px 7px;font-size:12.5px}}</style>
+.plan-svc{margin:6px 0 2px;font-size:14px}.plan-svc a{color:var(--gold2)}.plan-link{display:block;margin:6px 0 0;max-width:420px}.plan-link select{margin-top:4px;padding:6px 8px;font-size:13px}
+.plan-day{margin:20px 0 0;font-size:17px;color:var(--gold)}
+.plan-day .mut{font-weight:400;display:inline-block}
+.plan-steps li.plan-off>b,.plan-steps li.plan-off>span{text-decoration:line-through;opacity:.5}
+.plan-steps li.plan-off::before{background:transparent;border:2px solid var(--line);width:6px;height:6px}.direct-list{margin:0 0 10px;padding-inline-start:18px}.direct-list li{margin:3px 0}.plan-fix{margin:16px 0;border-color:var(--gold)}.pfix{padding:12px 0;border-top:1px solid var(--line)}.pfix:first-of-type{border-top:0;padding-top:4px}.pfix .row{gap:8px;flex-wrap:wrap}.fixed-time{cursor:default;color:var(--gold2);font-weight:600}
+/* Calendario y reloj propios (datepick.js, 16 dic) */
+.dp-wrap{position:relative;display:block;margin-top:6px}
+.dp-native{position:absolute!important;inset:0;width:100%!important;height:100%!important;margin:0!important;opacity:0;pointer-events:none}
+.dp-field{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:linear-gradient(180deg,#17140f,#100e0a);color:var(--ink);font:16px "DM Sans",sans-serif;text-align:start;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.dp-field:hover,.dp-field[aria-expanded=true]{border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,175,95,.14)}
+.dp-field:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.dp-field svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round}
+.dp-field.dp-empty .dp-txt{color:var(--mut)}
+.dp-field.dp-bad{border-color:var(--bad);box-shadow:0 0 0 3px rgba(242,149,154,.18)}
+.dp-field:disabled{opacity:.5;cursor:not-allowed}
+.dp-txt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-txt::first-letter,.dp-title::first-letter,.dp-back::first-letter,.plan-day .mut::first-letter{text-transform:uppercase}
+.dp-pop{position:fixed;z-index:80;width:300px;padding:16px;border-radius:16px;border:1px solid rgba(212,175,95,.55);background:radial-gradient(120% 80% at 50% 0%,#221c12 0%,#14110c 60%,#0f0d09 100%);box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(233,207,142,.12);color:var(--ink);font:15px "DM Sans",sans-serif;animation:dpIn .16s ease-out}
+.dp-pop.dp-sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:dpUp .2s ease-out}
+@keyframes dpIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes dpUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.dp-pop button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.dp-pop button:disabled{opacity:.25;cursor:default}
+.dp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.dp-title{font:600 21px "Cormorant Garamond",serif;color:var(--gold2);letter-spacing:.01em}
+.dp-nav{width:36px;height:36px;border-radius:50%!important;border:1px solid var(--line)!important;font-size:20px!important;line-height:1;color:var(--gold)!important}
+.dp-nav:not(:disabled):hover{border-color:var(--gold)!important;background:rgba(212,175,95,.1)!important}
+.dp-wd,.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dp-wd span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:4px 0}
+.dp-pop .dp-d{aspect-ratio:1;min-height:36px;border-radius:50%;font-size:14px;transition:background .15s,color .15s}
+.dp-pop .dp-d:not(:disabled):hover,.dp-pop .dp-d:focus-visible{background:rgba(212,175,95,.16);outline:none}
+.dp-pop .dp-out{color:#6d634f}
+.dp-pop .dp-today{box-shadow:inset 0 0 0 1px var(--gold)}
+.dp-pop .dp-d.dp-sel{background:linear-gradient(145deg,#e9cf8e,#c9a14f);color:#1a1408;font-weight:700;box-shadow:0 4px 14px rgba(212,175,95,.35)}
+.dp-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.dp-pop .dp-link{color:var(--gold2);font-size:14px;padding:6px 4px}
+.dp-pop .dp-link:hover{text-decoration:underline}
+.dp-pop .dp-ok{background:var(--gold);color:#1a1408;border-radius:999px;padding:8px 20px;font-weight:600}
+.dp-pop .dp-back{display:block;margin:-4px 0 6px}
+.dp-time{display:flex;justify-content:center;align-items:center;gap:6px;margin:2px 0 14px;font:600 46px/1 "Cormorant Garamond",serif;color:var(--mut)}
+.dp-pop .dp-seg{padding:4px 10px;border-radius:12px;color:var(--mut);transition:color .15s,background .15s}
+.dp-pop .dp-seg.dp-on{color:var(--gold2);background:rgba(212,175,95,.12)}
+.dp-clock{position:relative;width:260px;height:260px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,#1d1810 0%,#120f0a 70%);box-shadow:inset 0 0 0 1px var(--line),inset 0 8px 30px rgba(0,0,0,.5)}
+.dp-dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--gold);z-index:2}
+.dp-hand{position:absolute;left:50%;bottom:50%;width:2px;margin-left:-1px;background:linear-gradient(0deg,var(--gold),var(--gold2));transform-origin:bottom center;border-radius:2px;transition:transform .2s ease,height .2s ease}
+.dp-pop .dp-n{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;font-size:14px;z-index:3;transition:background .15s}
+.dp-pop .dp-n.dp-in{width:30px;height:30px;margin:-15px 0 0 -15px;font-size:12px;color:var(--mut)}
+.dp-pop .dp-n:not(:disabled):hover{background:rgba(212,175,95,.18)}
+.dp-pop .dp-n.dp-sel{background:linear-gradient(145deg,#e9cf8e,#c9a14f);color:#1a1408;font-weight:700}
+.dp-pop .dp-tick{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--line)!important;z-index:3}
+.dp-pop .dp-tick.dp-sel{background:var(--gold)!important}
+
+/* 17 dic: menú compacto en móvil. Fila 1: logo, entrar o carrito, app e idioma. Filas 2-3: el menú principal (máximo dos filas). «Soy proveedor» pasa al pie. */@media(max-width:640px){header .wrap.hd{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:8px;padding-block:8px;min-height:0}header .hd .logo{margin-inline-end:auto}header .hd .logo img{height:30px;width:auto}#nav{display:contents}#nav>a,#nav>button{order:2;flex:1 1 auto;text-align:center;padding:6px 9px;font-size:13px;white-space:nowrap}#nav>a[href="#/entrar"],#nav>a.cartlnk,#nav>#install,#nav>.lg,#nav>.um{order:1;flex:0 0 auto}#nav>#install{padding:6px 10px;border:1px solid var(--line);border-radius:999px}#nav>a[href="#/panel"]{display:none}header .hd::after{content:"";order:1;flex-basis:100%;height:0}#nav>a.cartlnk>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}@media(max-width:400px){header .wrap.hd{column-gap:5px}#nav>a,#nav>button{padding:6px 7px;font-size:12.5px}}.sos{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 18px}.sos form{flex:1 1 100%}
+.landing{max-width:780px;padding:28px 0 12px}.landing .eyebrow{color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-size:13px;margin-bottom:14px}
+.landing .lead{font-size:19px;color:var(--ink);opacity:.9;max-width:680px}
+.landing ul.lux{list-style:none;padding:0;margin:22px 0 28px}.landing ul.lux li{padding:10px 0 10px 28px;border-top:1px solid var(--line);position:relative}
+.landing ul.lux li::before{content:"";position:absolute;inset-inline-start:4px;top:19px;width:8px;height:8px;border:1px solid var(--gold);transform:rotate(45deg)}
+.landing.svc .price{color:var(--gold);font-size:20px;margin:-4px 0 18px}.landing .gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 22px}.landing .gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}.landing .more-h{margin-top:48px;font-size:24px}.landing ul.more{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px}
+</style>
 <!--seo-->
 <link rel="canonical" href="https://vconcierge.es/pt/">
 <link rel="alternate" hreflang="es" href="https://vconcierge.es/">
