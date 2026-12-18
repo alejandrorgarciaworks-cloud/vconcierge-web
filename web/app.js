@@ -100,21 +100,21 @@ const PAYMARKS = `<div class="paymarks" aria-label="Métodos de pago"><span clas
 #nav>a[aria-current],.chip[aria-pressed=true],.tg:has(input:checked){color:var(--gold2);border-color:var(--gold2);background:#15120c;box-shadow:inset 0 0 0 1px var(--gold),0 0 16px rgba(233,207,142,.45),0 0 3px rgba(233,207,142,.7)}
 #nav>a[aria-current]:hover,.chip[aria-pressed=true]:hover,.tg:has(input:checked):hover{box-shadow:inset 0 0 0 1px var(--gold),0 0 18px rgba(233,207,142,.52),0 0 3px rgba(233,207,142,.75)}
 footer{padding:44px 0 28px}
-footer .ft-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding-bottom:26px;border-bottom:1px solid var(--line)}
+footer .ft-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding-bottom:22px}
 footer .ft-brand img{height:34px;width:auto;display:block}
 footer .ft-brand p{margin:10px 0 0;font:italic 400 20px "Cormorant Garamond",serif;color:var(--gold2)}
 footer .ft-cta{display:flex;flex-wrap:wrap;gap:10px}
 footer .ft-cta .chip{gap:8px;color:var(--ink)}
 footer .ft-cta svg{color:var(--gold)}
-footer .ft-cols{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:22px 48px;padding:26px 0}
+footer .ft-cols{display:flex;flex-wrap:wrap;align-items:center;gap:4px 32px;padding:0 0 8px}
 footer h4{margin:0 0 12px;font:600 12px "DM Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-footer .ft-cols a{display:block;width:max-content;max-width:100%;color:var(--mut);text-decoration:none;padding:4px 0;font-size:14px;transition:color .2s}
+footer .ft-cols a{display:inline-flex;align-items:center;color:var(--mut);text-decoration:none;padding:4px 0;font-size:14px;transition:color .2s;white-space:nowrap}
 footer .ft-cols a:hover{color:var(--gold2)}
-footer nav.seo-links{display:flex!important;flex-wrap:wrap;gap:8px;margin:0;padding:24px 0 0;border-top:1px solid var(--line);font-size:0;line-height:1.2}
+footer nav.seo-links{display:flex!important;flex-wrap:wrap;gap:8px;margin:0;padding:18px 0 0;border-top:0;font-size:0;line-height:1.2}
 footer nav.seo-links b{flex-basis:100%;margin:0 0 6px;font:600 12px "DM Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 footer nav.seo-links a{display:inline-flex;align-items:center;min-height:36px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:#12100c;color:var(--ink);font:600 13px "DM Sans",sans-serif;text-decoration:none;transition:border-color .2s,color .2s,box-shadow .25s}
 footer nav.seo-links a:hover{color:var(--gold2);border-color:rgba(212,175,95,.7);box-shadow:0 0 10px rgba(212,175,95,.18)}
-footer .ft-copy{margin:26px 0 0;font-size:12.5px;color:var(--mut)}
+footer .ft-copy{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;margin:26px 0 0;font-size:12.5px;color:var(--mut)}footer .ft-copy a{color:var(--mut);text-decoration:none;transition:color .2s}footer .ft-copy a:hover{color:var(--gold2)}
 .collb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 auto 14px;padding:10px 16px;border:1px solid var(--gold);border-radius:12px;background:#15120c;color:var(--gold2);font-size:14px}
 .collb b{color:#fff}.collb .btn{margin:0}.collb a{color:var(--gold2)}
 .collhead{display:flex;gap:14px;align-items:center;margin:28px 0 12px;border-left:3px solid var(--hc,var(--gold));padding-left:14px}.collhead h2{margin:2px 0 4px}.collhead .eyebrow{margin:0;color:var(--hct,var(--gold2))}
@@ -126,7 +126,7 @@ table.act td{vertical-align:top}table.act pre{white-space:pre-wrap;word-break:br
 .mailmenu{position:absolute;z-index:60;min-width:220px;display:flex;flex-direction:column;padding:6px;background:#15120c;border:1px solid rgba(212,175,95,.55);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 14px rgba(233,207,142,.18)}
 .mailmenu a,.mailmenu button{display:block;text-align:start;padding:10px 12px;border-radius:9px;background:none;border:0;color:var(--ink);font:500 14px "DM Sans",sans-serif;text-decoration:none;cursor:pointer}
 .mailmenu a:hover,.mailmenu button:hover,.mailmenu a:focus-visible,.mailmenu button:focus-visible{background:#1f1a12;color:var(--gold2);outline:none}
-@media(max-width:640px){footer .ft-cols{grid-template-columns:1fr 1fr;gap:20px}footer .ft-cta{width:100%}footer .ft-cta .chip{flex:1 1 auto;justify-content:center}}
+@media(max-width:640px){footer .ft-cols{column-gap:22px}footer .ft-cta{width:100%}footer .ft-cta .chip{flex:1 1 auto;justify-content:center}}
 `; document.head.appendChild(st); })();
 // Vuelos privados (16 dic, decisión del usuario): con importes tan altos la pasarela de tarjeta se lleva demasiado.
 // Se cobran por transferencia o con el TPV del banco a comisión pactada; la oficina registra el pago.
@@ -412,11 +412,10 @@ function buildFoot() {
   const f = document.createElement('div'); f.className = 'ft';
   f.innerHTML = `<div class="ft-top"><div class="ft-brand"><img src="/img/logo-horizontal.svg" alt="V Concierge" width="171" height="40" translate="no"><p>Toda Ibiza, a un mensaje.</p></div>
     <div class="ft-cta">${wa ? `<a class="chip" href="${wa}" target="_blank" rel="noopener">${ico('<path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20Z"/><path d="M9 9.5c.3 1.8 1.7 3.6 3.6 4.4l1.2-1.1 2 .9c-.2 1.1-1 1.8-2.1 1.8A6.6 6.6 0 0 1 7.3 9c0-1.1.7-1.9 1.8-2.1l.9 2Z"/>')}<span>WhatsApp</span> <bdi dir="ltr" translate="no">${esc(CONTACT.whatsapp)}</bdi></a>` : ''}${CONTACT.email ? `<a class="chip" href="mailto:${esc(CONTACT.email)}">${ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>')}<span translate="no">${esc(CONTACT.email)}</span></a>` : ''}</div></div>
-    <div class="ft-cols"><div><h4>V Concierge</h4><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="#/concierges">Trabaja como concierge</a><a href="/en/business/" translate="no">V Concierge for business</a></div>
-    <div><h4>Legal</h4><a href="/condiciones/">Condiciones de reserva</a><a href="/privacidad/">Privacidad</a><a href="#/canal-etico">Canal ético</a><a href="#/verificar">Verificar un documento firmado</a><a href="/eliminar-cuenta/">Eliminar mi cuenta</a></div></div>`;
+    <nav class="ft-cols" aria-label="V Concierge"><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="#/concierges">Trabaja como concierge</a><a href="/en/business/" translate="no">V Concierge for business</a></nav>`;
   [...w.childNodes].forEach(n => { if (n !== seo) n.remove(); });
   w.prepend(f);
-  const c = document.createElement('p'); c.className = 'ft-copy'; c.innerHTML = `<bdi dir="ltr">© ${new Date().getFullYear()} <span translate="no">V Concierge</span> · Ibiza</bdi>`; w.appendChild(c);
+  const c = document.createElement('p'); c.className = 'ft-copy'; c.innerHTML = `<bdi dir="ltr">© ${new Date().getFullYear()} <span translate="no">V Concierge</span> · Ibiza</bdi><a href="/condiciones/">Condiciones de reserva</a><a href="/privacidad/">Privacidad</a><a href="#/canal-etico">Canal ético</a><a href="#/verificar">Verificar un documento firmado</a><a href="/eliminar-cuenta/">Eliminar mi cuenta</a>`; w.appendChild(c);
 }
 function renderNav() {
   const h = location.hash || '#/';
