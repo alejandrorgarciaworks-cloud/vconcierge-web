@@ -209,8 +209,8 @@ const priceTxt = s => s.price_unit === 'free' ? 'Sin coste de reserva' : `Desde 
 
 // ===== Estado =====
 // Columnas públicas: la comisión de V Concierge y las notas internas no se leen desde aquí (solo admin_commissions)
-const SVC_COLS = 'id,provider_id,category_id,destination_id,title_es,title_en,description_es,description_en,i18n,zone,price_from,price_unit,currency,capacity,min_units,exclusive,booking_mode,cancellation_policy,extras,status,featured,created_at,updated_at,open_from,open_to,cancel_policy,deposit_amount,required_docs,ses_code,withdrawal_rule,featured_until,start_times,external_mode,external_url,external_code';
-const EVT_COLS = 'id,org_id,destination_id,title_es,title_en,description_es,description_en,i18n,venue,address,starts_at,ends_at,image_path,status,max_per_order,created_by,created_at,updated_at,external_mode,external_url,external_code';
+const SVC_COLS = 'id,provider_id,category_id,destination_id,title_es,title_en,description_es,description_en,i18n,zone,price_from,price_unit,currency,capacity,min_units,exclusive,booking_mode,cancellation_policy,extras,status,featured,created_at,updated_at,open_from,open_to,cancel_policy,deposit_amount,required_docs,ses_code,withdrawal_rule,featured_until,start_times,external_mode,external_url,external_code,external_commission_pct,external_terms_accepted_at';
+const EVT_COLS = 'id,org_id,destination_id,title_es,title_en,description_es,description_en,i18n,venue,address,starts_at,ends_at,image_path,status,max_per_order,created_by,created_at,updated_at,external_mode,external_url,external_code,external_commission_pct,external_terms_accepted_at';
 const CAT_COLS = 'id,name_es,name_en,default_unit,exclusive_by_default,sort,open_from,open_to,withdrawal_rule';
 const S = { mfaOn: false, mfaPending: false, aal2: false, session: null, user: null, profile: null, roles: [], orgs: [], rep: null, office: null, emp: null, cats: [], catalog: null, catFilter: '', search: '', price: '', forClient: null, conc: null };
 // Administración solo con verificación en dos pasos superada en esta sesión (la base de datos exige lo mismo).
@@ -2027,7 +2027,7 @@ async function viewPanel(tab, arg, seq) {
   const acc = await orgAcc(org.id);
   if (seq !== renderSeq) return;
   const mgr = ['owner', 'manager'].includes(org.member_role), own = org.member_role === 'owner';
-  const T = panelTabs('provider', [['reservas', 'Reservas'], ['calendario', 'Calendario'], ['visitas', 'Visitas'], ['clientes', 'Clientes'], ['opiniones', 'Opiniones'], ...(mgr ? [['servicios', 'Servicios'], ['last-minute', 'Last minute']] : []), ['eventos', 'Eventos'], ...(mgr ? [['liquidaciones', 'Liquidaciones'], ['contrato', 'Contrato'], ['empresa', 'Empresa']] : []), ...(mgr ? [['invitar', 'Invitar clientes']] : []), ['equipo', 'Equipo'], ...(own ? [['actividad', 'Registro de actividad']] : []), ['soporte', 'Soporte']], acc);
+  const T = panelTabs('provider', [['reservas', 'Reservas'], ['calendario', 'Calendario'], ['visitas', 'Visitas'], ['clientes', 'Clientes'], ['opiniones', 'Opiniones'], ...(mgr ? [['servicios', 'Servicios'], ['last-minute', 'Last minute']] : []), ['eventos', 'Eventos'], ...(mgr ? [['liquidaciones', 'Liquidaciones'], ['ventas-web', 'Ventas en tu web'], ['contrato', 'Contrato'], ['empresa', 'Empresa']] : []), ...(mgr ? [['invitar', 'Invitar clientes']] : []), ['equipo', 'Equipo'], ...(own ? [['actividad', 'Registro de actividad']] : []), ['soporte', 'Soporte']], acc);
   if (!mgr && ['servicios', 'servicio', 'last-minute', 'liquidaciones', 'empresa', 'contrato'].includes(tab)) tab = 'reservas';
   if (tab === 'actividad' && !own) tab = 'reservas';
   if (!S.office && hiddenTab('provider', acc, tab)) tab = 'reservas';
@@ -2042,6 +2042,7 @@ async function viewPanel(tab, arg, seq) {
   if (tab === 'opiniones') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return providerReviews(org, head, seq); }
   if (tab === 'visitas') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return visitsView(head, seq, org.id); }
   if (tab === 'contrato') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return orgContracts(org, head, seq, acc); }
+  if (tab === 'ventas-web') { app.innerHTML = head + '<div id="xsb"><p class="mut vc-load" role="status">Cargando…</p></div>'; return extSalesView($('#xsb'), org.id, seq); }
   if (tab === 'invitar') { app.innerHTML = head + '<div id="plb"><p class="mut vc-load" role="status">Cargando…</p></div>'; return partnerLinkBox($('#plb'), org.id, org.trade_name); }
   if (['calendario', 'liquidaciones', 'clientes', 'equipo'].includes(tab)) { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return ({ calendario: providerCalendar, liquidaciones: providerSettlements, clientes: providerClients, equipo: providerTeam })[tab](org, head, seq, { mgr, own }); }
   if (tab === 'reservas') {
@@ -2190,14 +2191,17 @@ async function serviceEditor(org, id, head, seq) {
       <label id="f-fixw" ${Array.isArray(s.start_times) && s.start_times.length ? '' : 'hidden'}>Horas de inicio (separadas por comas)<input id="f-fixt" placeholder="10:00, 16:00" value="${esc((s.start_times || []).map(t => String(t).slice(0, 5)).join(', '))}"></label>
       <p class="mut small" style="margin-top:-6px">Para salidas de barco, excursiones, cenas con espectáculo… Con una sola hora, el servicio empieza siempre a esa hora; con varias, el cliente elige una de ellas. Sin marcar, el cliente elige la hora dentro del horario de reserva.</p>
       ${isAdmin() ? `<fieldset class="small" style="margin:0 0 14px" id="f-xw"${s.category_id === 'vip-tables' ? '' : ' hidden'}><legend>Oficina · mesas VIP que el sitio solo vende en su web</legend>
-        <label>Cómo se reserva<select id="f-xm">${opt({ '': 'En V Concierge (normal)', agent: 'Lo reserva el concierge como agencia', code: 'Enlace a su web con nuestro código', direct: 'Su propia web, sin comisión' }, s.external_mode || '')}</select></label>
+        <label>Cómo se reserva<select id="f-xm">${opt({ '': 'En V Concierge (normal)', agent: 'Lo reserva el concierge como agencia', code: 'Enlace a su web con nuestro código', direct: 'Su propia web, con comisión (mínimo 5 %)' }, s.external_mode || '')}</select></label>
         <label>Enlace de reserva con el código de V Concierge ya incluido<input id="f-xu" type="url" placeholder="https://…?aff=…" value="${esc(s.external_url || '')}"></label>
         <label>Código de afiliado de V Concierge<input id="f-xc" maxlength="80" value="${esc(s.external_code || '')}"></label>
-        <p class="mut small">«Su propia web»: venta directa del proveedor, sin comisión de V Concierge; solo se cuentan los clics. Los otros dos, solo con la comisión pactada por contrato. «Como agencia»: el cliente pide a su concierge y nunca sale de V Concierge. «Enlace con código»: cada salida queda registrada para cruzarla con la liquidación del proveedor.</p></fieldset>` : ''}
+        <label>Comisión sobre ventas en su web (%)<input id="f-xp" type="number" min="5" max="50" step="0.5" value="${esc(s.external_commission_pct ?? 5)}"></label>
+        <p class="mut small">«Su propia web»: el cliente compra en la web del proveedor y V Concierge cobra la comisión indicada (mínimo 5 %) sobre esas ventas; el proveedor las declara cada mes en su panel y se facturan. Los otros dos, solo con la comisión pactada por contrato. «Como agencia»: el cliente pide a su concierge y nunca sale de V Concierge. «Enlace con código»: cada salida queda registrada para cruzarla con la liquidación del proveedor.</p></fieldset>` : ''}
       ${!isAdmin() ? (['agent', 'code'].includes(s.external_mode) ? `<p class="note small" id="f-xw"${s.category_id === 'vip-tables' ? '' : ' hidden'}>Las reservas de este servicio las gestiona la oficina de V Concierge según vuestro contrato. Para cambiarlo, escríbenos.</p>` : `<fieldset class="small" style="margin:0 0 14px" id="f-xw"${s.category_id === 'vip-tables' ? '' : ' hidden'}><legend>Venta en tu propia web</legend>
         <label class="chk"><input type="checkbox" id="f-pd"${s.external_mode === 'direct' ? ' checked' : ''}>Mis clientes reservan o compran en mi web de entradas o reservas</label>
         <label id="f-pdw"${s.external_mode === 'direct' ? '' : ' hidden'}>Enlace de tu página de venta<input id="f-pdu" type="url" placeholder="https://…" value="${esc(s.external_mode === 'direct' ? s.external_url || '' : '')}"></label>
-        <p class="mut small">Mostramos tu ficha y llevamos al cliente a tu web. La venta, el pago y las condiciones son tuyas, y V Concierge no cobra comisión por esas ventas. Cada cambio del enlace lo revisa la oficina antes de publicarse.</p></fieldset>`) : ''}
+        <div id="f-pdx"${s.external_mode === 'direct' ? '' : ' hidden'}><p class="note small" style="margin:6px 0"><span>Mostramos tu ficha a nuestros clientes y, al pulsar «Comprar», los llevamos a tu web con un código de seguimiento. Por cada venta que venga de V Concierge pagas una comisión del</span> <b>${esc(Number(s.external_commission_pct ?? 5))} %</b> <span>(mínimo 5 %) sobre el importe vendido. Cada mes declaras esas ventas en «Ventas en tu web» y te las facturamos.</span></p>
+        <label class="chk"><input type="checkbox" id="f-pdt"${s.external_terms_accepted_at ? ' checked' : ''}>Acepto la comisión de V Concierge sobre las ventas que lleguen desde la plataforma y declararlas cada mes</label></div>
+        <p class="mut small">Cada cambio del enlace lo revisa la oficina antes de publicarse.</p></fieldset>`) : ''}
       <label class="chk"><input type="checkbox" id="f-exc"${s.exclusive ? ' checked' : ''}>Solo admite una reserva a la vez (villa, barco o coche concretos)</label>
       <label>Extras: uno por línea, «nombre | precio», y «| día» si se cobra por cada día<textarea id="f-ext" placeholder="Chef a bordo | 450&#10;Patrón | 250 | día&#10;Paddle surf | 60">${esc((s.extras || []).map(e => `${e.name} | ${e.price ?? 0}${e.per_day ? ' | día' : ''}`).join('\n'))}</textarea></label>
       <label>Fianza (€, 0 = sin fianza)<input id="f-dep" type="number" min="0" step="100" value="${esc(s.deposit_amount ?? (DEP_DEFAULT[s.category_id]?.[0] || 0))}"></label>
@@ -2226,7 +2230,7 @@ async function serviceEditor(org, id, head, seq) {
       <button class="btn ghost sm" id="b-add" type="button">Bloquear fechas</button></fieldset></div>` : ''}`;
   $('#f-fix').onchange = e => { $('#f-fixw').hidden = !e.target.checked; };
   $('#f-cat').addEventListener('change', e => { const w = $('#f-xw'); if (w) w.hidden = e.target.value !== 'vip-tables'; });
-  $('#f-pd')?.addEventListener('change', e => { $('#f-pdw').hidden = !e.target.checked; if (e.target.checked) $('#f-pdu').focus(); });
+  $('#f-pd')?.addEventListener('change', e => { $('#f-pdw').hidden = $('#f-pdx').hidden = !e.target.checked; if (e.target.checked) $('#f-pdu').focus(); });
   $('#f-cat').onchange = e => { const c = S.cats.find(x => x.id === e.target.value); if (c && !id) { $('#f-unit').value = c.default_unit; $('#f-exc').checked = c.exclusive_by_default; { const dd = DEP_DEFAULT[c.id]; $('#f-dep').value = dd?.[0] || 0; $$('.f-doc').forEach(x => { x.checked = (dd?.[1] || []).includes(x.value); }); } $('#f-of').value = (c.open_from || '').slice(0, 5); $('#f-ot').value = (c.open_to || '').slice(0, 5); } };
   $('#sf').onsubmit = async ev => {
     ev.preventDefault(); const b = $('#f-go'); b.disabled = true;
@@ -2241,10 +2245,12 @@ async function serviceEditor(org, id, head, seq) {
     if (isAdmin() && $('#f-xm')) { const vip = row.category_id === 'vip-tables'; row.external_mode = vip ? v('f-xm') || null : null; if (!vip) { row.external_url = null; row.external_code = null; } else { row.external_url = v('f-xu') || null; row.external_code = v('f-xc') || null;
       if (row.external_mode === 'code' && (!row.external_url || !row.external_code)) return toast('Para «enlace con código» pon el enlace y el código de V Concierge', true);
       if (row.external_mode === 'direct') { if (!row.external_url) return toast('Pon el enlace de la web de venta del proveedor', true); row.external_code = null; }
-      if (row.external_url && !/^https:\/\//.test(row.external_url)) return toast('El enlace tiene que empezar por https://', true); } }
+      if (row.external_url && !/^https:\/\//.test(row.external_url)) return toast('El enlace tiene que empezar por https://', true); }
+      const xp = Number(v('f-xp') || 5); if (!(xp >= 5 && xp <= 50)) return toast('La comisión sobre ventas en su web va del 5 % al 50 %', true); row.external_commission_pct = xp; }
     if (!isAdmin() && $('#f-pd')) { const on = $('#f-pd').checked && row.category_id === 'vip-tables', u = v('f-pdu');
       if (on && !/^https:\/\/[^\s]+\.[^\s]+/.test(u)) return toast('Pon el enlace de tu página de venta; tiene que empezar por https://', true);
-      row.external_mode = on ? 'direct' : null; row.external_url = on ? u : null; }
+      if (on && !$('#f-pdt').checked) return toast('Para vender en tu web tienes que aceptar la comisión de V Concierge sobre esas ventas', true);
+      row.external_mode = on ? 'direct' : null; row.external_url = on ? u : null; if (on) row.external_terms_accepted_at = s.external_terms_accepted_at || new Date().toISOString(); }
     if (id && s.status === 'published' && row.status === 'pending_review') row.status = 'published'; // seguir publicado al editar
     try {
       if (id) await q(sb.from('services').update(row).eq('id', id));
@@ -2367,7 +2373,7 @@ async function viewAdmin(tab, seq) {
   if (hasAdminRole() && !isAdmin()) { app.innerHTML = '<h1>Activa la verificación en dos pasos</h1><p class="mut" style="max-width:640px">Por seguridad, el panel de Plataforma solo funciona con la verificación en dos pasos activada. Actívala en un minuto con una app de autenticación en tu móvil.</p><p><a class="btn" href="#/cuenta/seguridad">Activar ahora</a></p>'; return; }
   if (!isAdmin()) { app.innerHTML = '<h1>Acceso restringido</h1><p class="mut">Esta zona es solo para el equipo de V Concierge.</p>'; return; }
   tab = tab || 'resumen';
-  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ['empleo', 'Trabaja con nosotros'], ['alarmas', 'Alarmas'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
+  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ['empleo', 'Trabaja con nosotros'], ['ventas-web', 'Ventas en webs externas'], ['alarmas', 'Alarmas'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
   if (tab === 'comercial') { location.hash = '#/comercial'; return; }
   if (tab === 'personas') { location.hash = '#/empleado/personas'; return; }
   const head = `<h1>Plataforma</h1><nav class="tabs" aria-label="Plataforma">${T.map(([k, t]) => `<a href="#/admin/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
@@ -2375,6 +2381,7 @@ async function viewAdmin(tab, seq) {
   if (tab === 'chat') return adminChat(head, seq);
   if (tab === 'empleo') return adminJobs(head, seq);
   if (tab === 'alarmas') return adminAlarms(head, seq);
+  if (tab === 'ventas-web') { app.innerHTML = head + '<div id="xsb"><p class="mut vc-load" role="status">Cargando…</p></div>'; return extSalesView($('#xsb'), null, seq); }
   if (tab === 'lista-espera') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return adminWaitlist(head, seq); }
   if (tab === 'visitas') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return visitsView(head, seq, null); }
   if (tab === 'resumen') {
@@ -2639,12 +2646,11 @@ function extBooking(s, isEvent) {
     <p class="row"><button class="btn" type="button" id="xc-go">Reservar en la web oficial</button></p>
     <p class="mut small">Se abre en una pestaña nueva.</p>
     <p class="small"><button class="btn ghost sm" type="button" id="xc-conc">Prefiero que lo reserve mi concierge</button></p></div>` : '';
-  // Venta directa (18 dic 2026): el proveedor vende en su propia web con sus condiciones; V Concierge no cobra comisión.
+  // Venta redirigida (18 dic 2026): el proveedor vende en su propia web; el cliente solo ve «Comprar» y sale con un código de seguimiento.
+  // V Concierge cobra external_commission_pct (mínimo 5 %) de lo vendido; el proveedor lo declara cada mes y se factura.
   const directBox = s.external_mode === 'direct' ? `<div class="box" id="xc"><h2>${isEvent ? 'Entradas' : 'Reservar'}</h2>
-    <p><span>${isEvent ? 'El organizador vende las entradas en su propia web, con sus precios y condiciones.' : 'Este establecimiento gestiona sus reservas en su propia web, con sus precios y condiciones.'}</span></p>
-    <p class="row"><button class="btn" type="button" id="xc-go">${isEvent ? 'Comprar en la web del organizador' : 'Reservar en la web del establecimiento'}</button></p>
-    <p class="mut small"><span>Se abre en una pestaña nueva. El pago y la atención de esa compra los da el propio organizador.</span></p>
-    <p class="small"><button class="btn ghost sm" type="button" id="xc-conc">Prefiero que lo gestione mi concierge</button></p></div>` : '';
+    <p class="row"><button class="btn" type="button" id="xc-go">${isEvent ? 'Comprar entradas' : 'Reservar'}</button></p>
+    <p class="mut small"><span>La compra se completa en la web oficial, que se abre en una pestaña nueva.</span></p></div>` : '';
   bf.insertAdjacentHTML('beforebegin', codeBox + directBox + agentForm);
   $('#xc-go')?.addEventListener('click', async e => {
     const b = e.currentTarget; b.disabled = true;
@@ -2777,7 +2783,7 @@ async function viewCuratedPlan(id, seq) {
   const rowHTML = r => { const n = nights.find(o => o.i === r.k), ev = n ? evOf(n.club) : [], x = r.x, i = r.i;
       const ch = pick.get(r.k), cs = ch && ch !== 'none' ? svcById(ch) : null, opts = (S.catalog || []).filter(c => c.category_id === x.cat);
       const dd = planSvc(x), aopts = adm ? opts : [];
-      const dTag = cs?.external_mode === 'direct' ? `<div class="plan-svc"><span class="feat">Se compra en su web</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a> <span class="mut small">· <span>venta directa del establecimiento</span></span></div>` : cs?.external_mode ? `<div class="plan-svc"><span class="feat">Lo reserva tu concierge</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a> <span class="mut small">· <span>como agencia, en nombre de V Concierge</span></span></div>` : cs ? `<div class="plan-svc"><span class="feat">Reserva directa</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a>${cs.booking_mode === 'instant' ? ' <span class="mut small">· <span>reserva inmediata</span></span>' : ' <span class="mut small">· <span>confirma el establecimiento</span></span>'}</div>` : '';
+      const dTag = cs?.external_mode === 'direct' ? `<div class="plan-svc"><span class="feat">Compra en la web oficial</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a></div>` : cs?.external_mode ? `<div class="plan-svc"><span class="feat">Lo reserva tu concierge</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a> <span class="mut small">· <span>como agencia, en nombre de V Concierge</span></span></div>` : cs ? `<div class="plan-svc"><span class="feat">Reserva directa</span> <a href="#/s/${esc(cs.id)}">${esc(cs.provider || tl(cs))}</a>${cs.booking_mode === 'instant' ? ' <span class="mut small">· <span>reserva inmediata</span></span>' : ' <span class="mut small">· <span>confirma el establecimiento</span></span>'}</div>` : '';
       const cSel = `<label class="plan-link small"><span class="mut">Tu elección para esta parada</span><select data-pick="${esc(r.k)}">${opts.map(c => `<option value="${esc(c.id)}" ${ch === c.id ? 'selected' : ''}>${esc([c.provider ? tx(c.provider) : '', tl(c), c.price_from != null || c.price != null ? tx(priceTxt(c)) : ''].filter(Boolean).join(' · '))}</option>`).join('')}<option value="" ${ch === '' ? 'selected' : ''}>Que lo organice mi concierge</option><option value="none" ${ch === 'none' ? 'selected' : ''}>Quitar esta parada</option></select></label>`;
       const aSel = adm && x.cat && r.first ? `<label class="plan-link small"><span class="mut">Oficina · servicio de este paso${days > 1 ? ' (en todos los días)' : ''}</span><select data-plink="${i}"><option value="auto" ${x.svc === undefined ? 'selected' : ''}>Automático${dd && x.svc === undefined ? ' (' + esc(dd.provider || tl(dd)) + ')' : ''}</option><option value="" ${x.svc === '' ? 'selected' : ''}>Ninguno (lo reserva el concierge)</option>${aopts.map(c => `<option value="${esc(c.id)}" ${x.svc === c.id ? 'selected' : ''}>${esc((c.provider ? c.provider + ' · ' : '') + tl(c))}</option>`).join('')}</select></label>` : '';
       return `<li class="${ch === 'none' ? 'plan-off' : ''}" data-row="${esc(r.k)}"><b>${esc(days > 1 ? rowWhen(r) : x.t || '')}</b> <span>${esc(stepTxt(x))}</span>${dTag}${cSel}${aSel}${n && ch !== 'none' ? `<div class="night-cta"><button class="btn sm" type="button" data-night="${esc(r.k)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span>${/cama|balines/i.test(x.es || '') ? 'Reservar cama o mesa' : 'Entradas y mesas VIP'}</span></button>${ev.slice(0, 2).map(e => `<a class="btn ghost sm" href="#/ev/${esc(e.id)}"><span>Comprar entradas</span> · ${esc(fdate(e.starts_at))}</a>`).join('')}</div>` : ''}</li>`; };
@@ -4018,6 +4024,49 @@ async function adminAlarms(head, seq) {
   $('#al-test').onclick = async ev => { ev.currentTarget.disabled = true; try { await q(sb.rpc('test_alert')); toast('Alarma de prueba enviada'); setTimeout(() => { if (seq === renderSeq) adminAlarms(head, seq); }, 4000); } catch (er) { fail(er); } };
 }
 
+// ===== Ventas en la web del proveedor (venta redirigida) =====
+// El proveedor ve los clientes que le enviamos cada mes y declara lo vendido; la oficina lo confirma y emite la factura de comisión (serie E).
+async function extSalesView(box, org, seq) {
+  const P = !org, rows = await q(sb.rpc('external_sales_summary', { p_org: org, p_months: 6 }));
+  if (seq !== renderSeq) return;
+  const XS = { declared: 'Declarada', confirmed: 'Confirmada', invoiced: 'Facturada' };
+  const months = [...new Set(rows.map(r => r.period))];
+  const mname = m => new Date(m + 'T12:00:00').toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
+  const due = rows.filter(r => r.status === 'confirmed').reduce((a, r) => a + Number(r.commission_amount || 0), 0);
+  box.innerHTML = `<h2>${P ? 'Ventas en webs externas' : 'Ventas en tu web'}</h2>
+    <p class="mut" style="max-width:760px">${P ? 'Fichas y eventos que se compran en la web del proveedor. Cada clic en «Comprar» sale con un código de seguimiento (vc_ref). El proveedor declara lo vendido cada mes; tú lo confirmas o corriges y emites la factura de comisión.' : 'Estos son los clientes que V Concierge te ha enviado a tu web de venta. Antes del día 5 de cada mes, declara lo que vendiste el mes anterior a esos clientes (busca el código «vc_ref» en tus pedidos o los pedidos con origen vconcierge). Pon 0 si no hubo ventas. Te facturamos la comisión pactada sobre ese importe.'}</p>
+    ${P && due ? `<p class="note">Pendiente de facturar: <b>${eur(due)}</b> de comisión confirmada.</p>` : ''}
+    ${rows.length ? months.map(m => {
+      const rs = rows.filter(r => r.period === m);
+      return `<h3 style="text-transform:capitalize">${esc(mname(m))}</h3>
+      <div class="scroll"><table class="stack"><thead><tr>${P ? '<th>Proveedor</th>' : ''}<th>Ficha</th><th class="n">Clientes enviados</th><th class="n">Comisión</th><th class="n">Vendido</th><th class="n">A pagar</th><th>Estado</th><th></th></tr></thead><tbody>
+      ${rs.map(r => { const k = r.service_id || r.event_id, lock = r.status === 'invoiced';
+        return `<tr data-xs="${esc(k)}" data-ev="${r.event_id ? 1 : ''}" data-m="${esc(m)}" data-id="${esc(r.sale_id || '')}">${P ? `<td>${esc(r.org_name)}</td>` : ''}<td>${esc(r.title)}</td><td class="n">${esc(r.clicks)}</td><td class="n">${esc(Number(r.commission_pct))} %</td>
+          <td class="n">${lock ? eur(r.gross_amount) : `<input type="number" min="0" step="0.01" style="max-width:120px" aria-label="Importe vendido" value="${r.gross_amount ?? ''}" placeholder="0,00">`}</td>
+          <td class="n">${r.commission_amount != null ? eur(r.commission_amount) : '—'}</td><td>${r.status ? st(r.status === 'invoiced' ? 'active' : 'pending', { active: XS[r.status], pending: XS[r.status] }) : '<span class="mut small">Sin declarar</span>'}</td>
+          <td>${lock ? '' : `<button class="btn sm" type="button" data-xsave>${P ? (r.status === 'declared' ? 'Confirmar' : 'Guardar y confirmar') : (r.status ? 'Corregir' : 'Declarar')}</button>`}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      ${P && rs.some(r => r.status === 'confirmed') ? `<p><button class="btn ghost sm" type="button" data-xinv="${esc(m)}">Emitir facturas de comisión de ${esc(mname(m))}</button></p>` : ''}`; }).join('')
+    : `<p class="note">${P ? 'Todavía no hay fichas ni eventos con venta en la web del proveedor.' : 'No tienes fichas ni eventos con venta en tu web. Actívalo en cada servicio de mesas VIP o en cada evento («Venta en tu propia web»).'}</p>`}`;
+  box.querySelectorAll('[data-xsave]').forEach(b => b.onclick = async () => {
+    const tr = b.closest('tr'), val = tr.querySelector('input').value;
+    if (val === '' || Number(val) < 0) return toast('Pon el importe vendido (0 si no hubo ventas)', true);
+    b.disabled = true;
+    try {
+      if (P && tr.dataset.id) await q(sb.rpc('confirm_external_sale', { p_id: tr.dataset.id, p_amount: Number(val) }));
+      else await q(sb.rpc('declare_external_sale', { p_period: tr.dataset.m, p_service: tr.dataset.ev ? null : tr.dataset.xs, p_event: tr.dataset.ev ? tr.dataset.xs : null, p_amount: Number(val) }));
+      toast(P ? 'Venta confirmada' : 'Venta declarada'); extSalesView(box, org, seq);
+    } catch (er) { b.disabled = false; fail(er); }
+  });
+  box.querySelectorAll('[data-xinv]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await q(sb.rpc('issue_external_sales_invoices', { p_period: b.dataset.xinv }));
+      const ok = r.filter(x => x.code), ko = r.filter(x => x.error);
+      toast(ok.length ? `${ok.length} factura(s) emitida(s)` : (ko[0]?.error || 'Nada que facturar'), !ok.length && ko.length > 0); extSalesView(box, org, seq);
+    } catch (er) { b.disabled = false; fail(er); }
+  });
+}
+
 async function adminJobs(head, seq, sub) {
   sub = ['candidaturas', 'ofertas', 'plantillas'].includes(sub) ? sub : 'candidaturas';
   const nav = `<nav class="tabs" aria-label="Trabaja con nosotros" style="margin-top:4px">${[['candidaturas', 'Candidaturas'], ['ofertas', 'Ofertas'], ['plantillas', 'Plantillas de respuesta']].map(([k, t]) => `<a href="#/admin/empleo" data-js="${k}"${k === sub ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
@@ -4860,13 +4909,16 @@ async function viewEventEditor(key, id, seq) {
     <label>Empieza<input id="e-s" type="datetime-local" required value="${esc(dtLocal(e.starts_at))}"></label><label>Termina<input id="e-f" type="datetime-local" value="${esc(dtLocal(e.ends_at))}"></label>
     <label>Máximo de entradas por compra<input id="e-m" type="number" min="1" max="50" value="${esc(e.max_per_order)}"></label>
     ${adm ? `<fieldset class="small" style="grid-column:1/-1"><legend>Oficina · entradas que el club solo vende en su web</legend>
-      <label>Cómo se venden<select id="e-xm">${[['', 'En V Concierge (normal)'], ['agent', 'Las compra el concierge como agencia'], ['code', 'Enlace a su web con nuestro código'], ['direct', 'Su propia web, sin comisión']].map(([k, t]) => `<option value="${k}"${k === (e.external_mode || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Cómo se venden<select id="e-xm">${[['', 'En V Concierge (normal)'], ['agent', 'Las compra el concierge como agencia'], ['code', 'Enlace a su web con nuestro código'], ['direct', 'Su propia web, con comisión (mínimo 5 %)']].map(([k, t]) => `<option value="${k}"${k === (e.external_mode || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Enlace de venta con el código de V Concierge ya incluido<input id="e-xu" type="url" placeholder="https://…?aff=…" value="${esc(e.external_url || '')}"></label>
       <label>Código de afiliado de V Concierge<input id="e-xc" maxlength="80" value="${esc(e.external_code || '')}"></label>
-      <p class="mut small">«Su propia web»: venta directa del organizador, sin comisión de V Concierge; solo se cuentan los clics. «Agencia» y «enlace con código», solo con la comisión pactada por contrato; con «enlace», cada salida queda registrada para cruzarla con la liquidación del club.</p></fieldset>` : ['agent', 'code'].includes(e.external_mode) ? '<p class="note small" style="grid-column:1/-1">La venta de este evento la gestiona la oficina de V Concierge según vuestro contrato. Para cambiarlo, escríbenos.</p>' : `<fieldset class="small" style="grid-column:1/-1"><legend>Venta en tu propia web</legend>
+      <label>Comisión sobre ventas en su web (%)<input id="e-xp" type="number" min="5" max="50" step="0.5" value="${esc(e.external_commission_pct ?? 5)}"></label>
+      <p class="mut small">«Su propia web»: el cliente compra en la web del organizador y V Concierge cobra la comisión indicada (mínimo 5 %) sobre esas ventas; el organizador las declara cada mes en su panel y se facturan. «Agencia» y «enlace con código», solo con la comisión pactada por contrato; con «enlace», cada salida queda registrada para cruzarla con la liquidación del club.</p></fieldset>` : ['agent', 'code'].includes(e.external_mode) ? '<p class="note small" style="grid-column:1/-1">La venta de este evento la gestiona la oficina de V Concierge según vuestro contrato. Para cambiarlo, escríbenos.</p>' : `<fieldset class="small" style="grid-column:1/-1"><legend>Venta en tu propia web</legend>
       <label class="chk"><input type="checkbox" id="e-pd"${e.external_mode === 'direct' ? ' checked' : ''}>Vendo las entradas en mi propia web de venta</label>
       <label id="e-pdw"${e.external_mode === 'direct' ? '' : ' hidden'}>Enlace de tu página de venta<input id="e-pdu" type="url" placeholder="https://…" value="${esc(e.external_mode === 'direct' ? e.external_url || '' : '')}"></label>
-      <p class="mut small">Publicamos tu evento y llevamos al cliente a tu web. La venta, el pago y las condiciones son tuyas, y V Concierge no cobra comisión por esas ventas. No hace falta crear tipos de entrada aquí. Cada cambio del enlace lo revisa la oficina antes de publicarse.</p></fieldset>`}
+      <div id="e-pdx"${e.external_mode === 'direct' ? '' : ' hidden'}><p class="note small" style="margin:6px 0"><span>Publicamos tu evento y, al pulsar «Comprar entradas», llevamos al cliente a tu web con un código de seguimiento. Por cada venta que venga de V Concierge (entradas, entradas VIP o mesas) pagas una comisión del</span> <b>${esc(Number(e.external_commission_pct ?? 5))} %</b> <span>(mínimo 5 %) sobre el importe vendido. Cada mes declaras esas ventas en «Ventas en tu web» y te las facturamos.</span></p>
+      <label class="chk"><input type="checkbox" id="e-pdt"${e.external_terms_accepted_at ? ' checked' : ''}>Acepto la comisión de V Concierge sobre las ventas que lleguen desde la plataforma y declararlas cada mes</label></div>
+      <p class="mut small">No hace falta crear tipos de entrada aquí. Cada cambio del enlace lo revisa la oficina antes de publicarse.</p></fieldset>`}
     <label>Estado<select id="e-st">${Object.entries(ST_OPT).map(([k, t]) => `<option value="${k}"${k === (e.status === 'published' && !adm ? 'pending_review' : e.status) ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
     ${!adm && e.status === 'cancelled' ? '<p class="note">Evento cancelado.</p>' : ''}
     <button class="btn" id="e-go">Guardar</button></form>
@@ -4881,7 +4933,7 @@ async function viewEventEditor(key, id, seq) {
       <button class="btn ghost sm" type="button" id="t-add">Añadir tipo de entrada</button></fieldset>
     ${adm && e.status !== 'cancelled' ? `<fieldset><legend>Cancelar evento</legend><p class="mut small">Marca el evento como cancelado. Después reembolsa cada pedido pagado en Stripe (o con «Marcar reembolsado») para anular sus entradas.</p><button class="btn bad sm" type="button" id="e-cancel">Cancelar evento</button></fieldset>` : ''}
   </div>` : ''}`;
-  $('#e-pd')?.addEventListener('change', x => { $('#e-pdw').hidden = !x.target.checked; if (x.target.checked) $('#e-pdu').focus(); });
+  $('#e-pd')?.addEventListener('change', x => { $('#e-pdw').hidden = $('#e-pdx').hidden = !x.target.checked; if (x.target.checked) $('#e-pdu').focus(); });
   $('#ef').onsubmit = async ev => {
     ev.preventDefault(); const v = k => $('#' + k).value.trim(), b = $('#e-go'); b.disabled = true;
     const row = { title_es: v('e-te'), title_en: v('e-tn') || null, description_es: v('e-de') || null, description_en: v('e-dn') || null, venue: v('e-v') || null, address: v('e-a') || null,
@@ -4889,10 +4941,12 @@ async function viewEventEditor(key, id, seq) {
     if (adm) { row.external_mode = v('e-xm') || null; row.external_url = v('e-xu') || null; row.external_code = v('e-xc') || null;
       if (row.external_mode === 'code' && (!row.external_url || !row.external_code)) { b.disabled = false; return toast('Para «enlace con código» pon el enlace y el código de V Concierge', true); }
       if (row.external_url && !/^https:\/\//.test(row.external_url)) { b.disabled = false; return toast('El enlace tiene que empezar por https://', true); }
-      if (row.external_mode === 'direct') { if (!row.external_url) { b.disabled = false; return toast('Pon el enlace de la web de venta', true); } row.external_code = null; } }
+      if (row.external_mode === 'direct') { if (!row.external_url) { b.disabled = false; return toast('Pon el enlace de la web de venta', true); } row.external_code = null; }
+      const xp = Number(v('e-xp') || 5); if (!(xp >= 5 && xp <= 50)) { b.disabled = false; return toast('La comisión sobre ventas en su web va del 5 % al 50 %', true); } row.external_commission_pct = xp; }
     else if ($('#e-pd')) { const on = $('#e-pd').checked, u = v('e-pdu');
       if (on && !/^https:\/\/[^\s]+\.[^\s]+/.test(u)) { b.disabled = false; return toast('Pon el enlace de tu página de venta; tiene que empezar por https://', true); }
-      row.external_mode = on ? 'direct' : null; row.external_url = on ? u : null; }
+      if (on && !$('#e-pdt').checked) { b.disabled = false; return toast('Para vender en tu web tienes que aceptar la comisión de V Concierge sobre esas ventas', true); }
+      row.external_mode = on ? 'direct' : null; row.external_url = on ? u : null; if (on) row.external_terms_accepted_at = e.external_terms_accepted_at || new Date().toISOString(); }
     if (!adm && e.status === 'published' && row.status === 'pending_review') row.status = 'published';
     try {
       if (id === 'nuevo') { const n = await q(sb.from('events').insert({ ...row, org_id: adm ? null : key, destination_id: DESTINATION }).select('id').single()); toast('Evento creado. Ahora añade los tipos de entrada.'); location.hash = `#/organizar/${key}/${n.id}`; }
@@ -5723,7 +5777,7 @@ const SECTIONS = {
   provider: [['catalog', 'Editar catálogo'], ['clients', 'Ver clientes'], ['events', 'Publicar eventos'], ['contracts', 'Ver contratos'], ['billing', 'Ver facturación']],
   company: [['clients', 'Crear clientes y reservar para ellos'], ['bookings', 'Ver reservas'], ['events', 'Publicar eventos'], ['contracts', 'Ver contratos']] };
 const SECTION_TAB = {
-  provider: { catalog: ['servicios', 'servicio', 'last-minute'], clients: ['clientes'], events: ['eventos'], contracts: ['contrato'], billing: ['liquidaciones'] },
+  provider: { catalog: ['servicios', 'servicio', 'last-minute'], clients: ['clientes'], events: ['eventos'], contracts: ['contrato'], billing: ['liquidaciones', 'ventas-web'] },
   company: { clients: ['clientes'], bookings: ['reservas'], events: ['eventos'], contracts: ['contrato'] } };
 const OB = { fiscal: 'Datos fiscales y de facturación', contract: 'Contrato firmado', kyc: 'Cuenta de cobro verificada (KYC)', catalog: 'Catálogo subido', users: 'Usuarios en el panel', training: 'Formación hecha' };
 const csum = (l, k) => l.reduce((a, x) => a + Number(x[k] || 0), 0);

@@ -1,0 +1,4 @@
+-- Aplicada en Supabase el 18 dic 2026: venta_redirigida_comision_minima_5 + venta_redirigida_permisos_lectura
+-- external_mode 'direct': el cliente compra en la web del proveedor; V Concierge cobra external_commission_pct (mínimo 5 %),
+-- el proveedor declara las ventas cada mes (declare_external_sale), la oficina confirma (confirm_external_sale)
+-- y factura en serie E (issue_external_sales_invoices). Cada clic lleva vc_ref (track_referral).
