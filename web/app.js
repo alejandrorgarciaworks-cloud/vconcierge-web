@@ -412,7 +412,7 @@ function buildFoot() {
   const f = document.createElement('div'); f.className = 'ft';
   f.innerHTML = `<div class="ft-top"><div class="ft-brand"><img src="/img/logo-horizontal.svg" alt="V Concierge" width="171" height="40" translate="no"><p>Toda Ibiza, a un mensaje.</p></div>
     <div class="ft-cta">${wa ? `<a class="chip" href="${wa}" target="_blank" rel="noopener">${ico('<path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20Z"/><path d="M9 9.5c.3 1.8 1.7 3.6 3.6 4.4l1.2-1.1 2 .9c-.2 1.1-1 1.8-2.1 1.8A6.6 6.6 0 0 1 7.3 9c0-1.1.7-1.9 1.8-2.1l.9 2Z"/>')}<span>WhatsApp</span> <bdi dir="ltr" translate="no">${esc(CONTACT.whatsapp)}</bdi></a>` : ''}${CONTACT.email ? `<a class="chip" href="mailto:${esc(CONTACT.email)}">${ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>')}<span translate="no">${esc(CONTACT.email)}</span></a>` : ''}</div></div>
-    <div class="ft-cols"><div><h4>V Concierge</h4><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="/en/business/" translate="no">V Concierge for business</a></div>
+    <div class="ft-cols"><div><h4>V Concierge</h4><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="#/concierges">Trabaja como concierge</a><a href="/en/business/" translate="no">V Concierge for business</a></div>
     <div><h4>Legal</h4><a href="/condiciones/">Condiciones de reserva</a><a href="/privacidad/">Privacidad</a><a href="#/canal-etico">Canal ético</a><a href="#/verificar">Verificar un documento firmado</a><a href="/eliminar-cuenta/">Eliminar mi cuenta</a></div></div>`;
   [...w.childNodes].forEach(n => { if (n !== seo) n.remove(); });
   w.prepend(f);
@@ -486,6 +486,7 @@ const routes = [
   [/^#\/panel(?:\/([\w-]+))?(?:\/([\w-]+))?$/, viewPanel],
   [/^#\/admin(?:\/([\w-]+))?$/, viewAdmin],
   [/^#\/empresa(?:\/([\w-]+))?$/, viewCompany],
+  [/^#\/concierges$/, viewConciergeJoin],
   [/^#\/concierge(?:\/([\w-]+))?$/, viewConciergePortal],
   [/^#\/eventos$/, viewEvents],
   [/^#\/ev\/([\w-]+)$/, viewEvent],
@@ -893,9 +894,12 @@ function newRef() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', d = new Date()
 async function viewCustom() {
   await loadCatalog();
   const p = S.profile;
+  // 18 dic: con más de una ciudad abierta, el cliente elige la ciudad (las ciudades con reparto por ofertas llegan a sus concierges)
+  const cities = await q(sb.from('destinations').select('id,name,country').eq('active', true).order('sort')).catch(() => []);
   app.innerHTML = `<h1>Tu estancia, diseñada a medida</h1><p class="mut" style="max-width:640px">Cuéntanos cómo imaginas tu estancia y diseñaremos una propuesta privada que reúne todos los servicios en un único precio. Nuestro departamento comercial estudia cada solicitud personalmente y te responderá a la mayor brevedad. Al confirmar la reserva, un concierge personal se ocupará de cada detalle.</p>
   <form class="form" id="cf">
     <fieldset><legend>El viaje</legend><div class="grid2">
+      ${cities.length > 1 ? `<label>Ciudad<select id="c-dest">${cities.map(d => `<option value="${esc(d.id)}"${d.id === DESTINATION ? ' selected' : ''}>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}</option>`).join('')}</select></label>` : ''}
       <label>Llegada<input type="date" id="c-a" required min="${today()}"></label><label>Salida<input type="date" id="c-b" min="${today()}"></label>
       <label>Adultos<input type="number" id="c-ad" min="1" value="2"></label><label>Niños<input type="number" id="c-ch" min="0" value="0"></label>
       <label>Presupuesto aproximado (€)<input type="number" id="c-bud" min="0" step="100"></label>
@@ -917,11 +921,11 @@ async function viewCustom() {
     if ($('#c-hp').value) return;
     const v = id => $('#' + id).value.trim(), cats = $$('.cc:checked').map(x => x.value), xs = $$('.cx:checked').map(x => x.value), sty = $$('.cs:checked').map(x => x.value);
     const payload = { llegada: v('c-a'), salida: v('c-b'), adultos: +v('c-ad'), ninos: +v('c-ch'), presupuesto: v('c-bud') ? +v('c-bud') : null, ocasion: v('c-occ'), servicios: cats, extras: xs, estilo: sty };
-    const summary = [`Ocasión: ${payload.ocasion}`, `Fechas: ${payload.llegada}${payload.salida ? ' – ' + payload.salida : ''}`, `Personas: ${payload.adultos} adultos${payload.ninos ? ', ' + payload.ninos + ' niños' : ''}`,
+    const summary = [...($('#c-dest') ? [`Ciudad: ${$('#c-dest').selectedOptions[0].textContent}`] : []), `Ocasión: ${payload.ocasion}`, `Fechas: ${payload.llegada}${payload.salida ? ' – ' + payload.salida : ''}`, `Personas: ${payload.adultos} adultos${payload.ninos ? ', ' + payload.ninos + ' niños' : ''}`,
       payload.presupuesto ? `Presupuesto: ${eur(payload.presupuesto)}` : '', cats.length ? `Servicios: ${cats.join(', ')}` : '', xs.length ? `Extras: ${xs.join(', ')}` : '', sty.length ? `Estilo: ${sty.join(', ')}` : '', v('c-msg')].filter(Boolean).join('\n');
     const ref = newRef(), b = $('#c-go'); b.disabled = true;
     try {
-      await q(sb.from('requests').insert({ ref, kind: 'custom', destination_id: DESTINATION, name: v('c-n'), email: v('c-m'), phone: v('c-t') || null, lang: getLang(), summary, payload, source: 'web' }));
+      await q(sb.from('requests').insert({ ref, kind: 'custom', destination_id: $('#c-dest')?.value || DESTINATION, name: v('c-n'), email: v('c-m'), phone: v('c-t') || null, lang: getLang(), summary, payload, source: 'web' }));
       app.innerHTML = `<h1>Solicitud enviada</h1><p>Tu referencia es <b>${esc(ref)}</b>. Nuestro departamento comercial está estudiando tu solicitud y te responderá a la mayor brevedad. Al confirmar la reserva, un concierge personal se ocupará de cada detalle.</p><p><a class="btn ghost" href="#/">Volver al catálogo</a></p>`;
     } catch (e) { fail(e); b.disabled = false; }
   };
@@ -1085,8 +1089,11 @@ async function viewRequest(id, seq) {
   let html = `<p><a href="${back}">← Volver</a></p><span class="mut">Solicitud ${esc(r.ref)}</span><h1>Viaje a medida</h1>${st(r.status, RST)}
     <details class="box" style="margin:16px 0"><summary style="cursor:pointer">Lo que pediste</summary><p style="white-space:pre-line">${esc(r.summary)}</p></details>`;
   if (!mgr) {
+    const ob = r.client_id === S.user.id ? await offersBlock(r) : { html: '', bind: () => {} };
+    if (seq !== renderSeq) return;
+    html += ob.html;
     const cur = props.find(p => ['sent', 'changes', 'accepted'].includes(p.status));
-    if (!cur) html += '<p class="note">Estamos preparando tu propuesta. Te avisaremos en cuanto esté lista.</p>';
+    if (!cur) html += ob.html ? '' : '<p class="note">Estamos preparando tu propuesta. Te avisaremos en cuanto esté lista.</p>';
     else {
       html += `<h2>Tu propuesta</h2>` + verBox(cur, true);
       if (cur.status === 'sent') html += `<div class="box"><h3 style="margin-top:0">¿Qué te parece?</h3><p class="mut small">Al aceptar se crea tu viaje con todas las reservas y podrás pagarlo de una vez. Si quieres cambiar algo, cuéntanoslo y te enviamos una nueva versión.</p>
@@ -1097,6 +1104,7 @@ async function viewRequest(id, seq) {
       if (old.length) html += `<h3>Versiones anteriores</h3>${old.map(p => verBox(p, false)).join('')}`;
     }
     app.innerHTML = html;
+    ob.bind();
     const go = async ok => { try { const p = await q(sb.rpc('respond_proposal', { p_proposal: props.find(x => x.status === 'sent').id, p_accept: ok, p_comment: $('#pr-c').value || null }));
       if (ok) { toast('¡Propuesta aceptada! Ya puedes pagar tu viaje.'); location.hash = '#/viaje/' + p.trip_id; } else { toast('Cambios enviados'); render(); } } catch (e) { fail(e); } };
     $('#pr-ok')?.addEventListener('click', () => go(true)); $('#pr-ch')?.addEventListener('click', () => go(false));
@@ -2308,6 +2316,7 @@ async function viewAdmin(tab, seq) {
   } else if (tab === 'concierges') {
     app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>';
     await adminConcierges(head, seq);
+    await adminConciergeMarket(seq);
   } else if (tab === 'empresas') {
     app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>';
     await adminCompanies(head, seq);
@@ -3788,14 +3797,182 @@ async function viewAccount(sec, seq) {
   }
 }
 
+// ===== Concierges externos (18 dic 2026): alta abierta con revisión, ofertas por ciudad =====
+const CSTAT = { pending: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', suspended: 'Suspendido' };
+const COFFST = { sent: 'Enviada', accepted: 'Aceptada', rejected: 'No elegida', withdrawn: 'Retirada' };
+const cLangs = c => (c.languages || []).map(x => String(x).toUpperCase()).join(' · ');
+async function viewConciergeJoin(seq) {
+  const intro = `<h1>Trabaja como concierge con V Concierge</h1>
+    <p class="mut" style="max-width:680px">Si eres concierge en tu ciudad, regístrate y recibe las solicitudes de nuestros clientes en ella. Envía tu propuesta con tu propia tarifa: el cliente compara y elige. V Concierge se queda una comisión de cada reserva.</p>
+    <div class="kpis" style="margin:18px 0"><div class="kpi"><b>1</b>Te registras y subes tus documentos</div><div class="kpi"><b>2</b>Revisamos tu alta</div><div class="kpi"><b>3</b>Recibes las solicitudes de tu ciudad y envías ofertas</div></div>
+    <p class="mut small">Si en tu ciudad aún no operamos, regístrate igualmente: la ciudad queda propuesta y te avisamos cuando la abramos.</p>`;
+  if (!S.user) { app.innerHTML = intro + `<p><a class="btn" href="#/entrar" id="cj-in">Crea tu cuenta o entra para registrarte</a></p>`; $('#cj-in').onclick = () => sessionStorage.setItem('vc_back', '#/concierges'); return; }
+  const [me, dests] = await Promise.all([q(sb.from('concierges').select('*').eq('user_id', S.user.id).maybeSingle()), q(sb.from('destinations').select('id,name,country,active,pending').order('sort'))]);
+  const pv = me ? await q(sb.from('concierge_private').select('*').eq('concierge_id', me.id).maybeSingle()).catch(() => null) : null;
+  if (seq !== renderSeq) return;
+  if (me && ['approved', 'suspended'].includes(me.status)) {
+    app.innerHTML = intro + (me.status === 'approved' ? `<p class="note">Tu ficha de concierge está aprobada.</p><p><a class="btn" href="#/concierge/ofertas">Ir a mi portal</a></p>` : `<p class="note">Tu ficha de concierge está suspendida. Escríbenos a ${esc(CONTACT?.email || 'info@vconcierge.es')}.</p>`); return;
+  }
+  const c = me || {}, p = pv || {};
+  const open = dests.filter(d => d.active || d.pending);
+  const stBox = me ? `<div class="box" style="margin:14px 0"><b>Estado de tu alta:</b> ${st(me.status, CSTAT)} <span class="mut small">· enviada el ${esc(fdate(me.applied_at))}</span>
+    ${me.status === 'rejected' && me.review_note ? `<p class="small" style="margin:8px 0 0"><b>Motivo:</b> ${esc(me.review_note)}. Puedes corregirlo y enviarla de nuevo.</p>` : me.status === 'pending' ? '<p class="mut small" style="margin:8px 0 0">La estamos revisando. Te escribiremos al email que nos diste. Si quieres cambiar algo, corrígelo abajo y vuelve a enviarla.</p>' : ''}</div>` : '';
+  const doc = (k, label, req) => `<label>${label}${req ? '' : ' <span class="mut small">(opcional)</span>'}<input type="file" id="cj-${k}" accept="application/pdf,image/jpeg,image/png,image/webp"${req && !p[k + '_doc_path'] ? ' required' : ''}>${p[k + '_doc_path'] ? '<span class="mut small">Ya subido. Sube otro solo si quieres cambiarlo.</span>' : ''}</label>`;
+  app.innerHTML = intro + stBox + `<form class="form" id="cj-f" style="max-width:760px">
+    <h2>Tus datos</h2>
+    <div class="grid2"><label>Nombre visible para los clientes<input id="cj-name" required maxlength="120" value="${esc(c.name || S.profile?.full_name || '')}"></label>
+    <label>Email profesional<input id="cj-mail" type="email" required value="${esc(c.email || S.user.email)}"></label>
+    <label>Teléfono<input id="cj-tel" required maxlength="40" value="${esc(c.phone || '')}"></label>
+    <label>WhatsApp <span class="mut small">(opcional)</span><input id="cj-wa" maxlength="40" value="${esc(c.whatsapp || '')}"></label></div>
+    <h2>Tu ciudad</h2>
+    <label>Ciudad donde trabajas<select id="cj-dest">${open.map(d => `<option value="${esc(d.id)}"${c.destination_id === d.id ? ' selected' : ''}>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}${d.active ? '' : ' (próximamente)'}</option>`).join('')}<option value=""${me && !c.destination_id ? ' selected' : ''}>Otra ciudad (la propongo)</option></select></label>
+    <div class="grid2" id="cj-new"><label>Ciudad<input id="cj-city" maxlength="60"></label><label>País<input id="cj-country" maxlength="60" value="${esc(c.country || '')}"></label></div>
+    <div class="grid2"><label>Idiomas que hablas <span class="mut small">(códigos separados por comas: es, en, fr…)</span><input id="cj-lang" value="${esc((c.languages || ['es', 'en']).join(', '))}"></label>
+    <label>Zonas que cubres <span class="mut small">(opcional)</span><input id="cj-zones" maxlength="300" value="${esc(c.zones || '')}"></label></div>
+    <label>Presentación para los clientes<textarea id="cj-bio" maxlength="2000" required>${esc(c.bio_es || '')}</textarea></label>
+    <label>Experiencia <span class="mut small">(solo la ve V Concierge: dónde has trabajado, especialidades, referencias)</span><textarea id="cj-exp" maxlength="3000">${esc(p.experience || '')}</textarea></label>
+    <h2>Datos fiscales</h2>
+    <div class="grid2"><label>Trabajas como<select id="cj-ent"><option value="freelance"${p.entity !== 'company' ? ' selected' : ''}>Autónomo</option><option value="company"${p.entity === 'company' ? ' selected' : ''}>Empresa</option></select></label>
+    <label>Nombre fiscal o razón social<input id="cj-legal" required maxlength="200" value="${esc(p.legal_name || '')}"></label>
+    <label>NIF, NIE o número fiscal de tu país<input id="cj-tax" required maxlength="30" value="${esc(p.tax_id || '')}"></label>
+    <label>Dirección fiscal<input id="cj-addr" maxlength="300" value="${esc(p.address || '')}"></label>
+    <label>IBAN para tus pagos <span class="mut small">(solo guardamos los 4 últimos dígitos)</span><input id="cj-iban" maxlength="40" placeholder="${p.iban_last4 ? '···· ' + esc(p.iban_last4) : ''}"></label></div>
+    <h2>Documentos</h2>
+    <p class="mut small">PDF o foto, de 10 MB como máximo. Solo los ve V Concierge.</p>
+    ${doc('id', 'Documento de identidad o pasaporte', true)}${doc('activity', 'Alta de autónomo o escritura de la empresa', true)}${doc('insurance', 'Seguro de responsabilidad civil profesional', false)}
+    <label class="chk"><input type="checkbox" id="cj-ok" required><span>Acepto las condiciones para concierges de V Concierge: trato directo con el cliente a través de la plataforma, mi tarifa en cada oferta, la comisión de V Concierge en cada reserva y la confidencialidad de los datos de los clientes.</span></label>
+    <p><button class="btn" type="submit">${me ? 'Enviar de nuevo' : 'Enviar mi alta'}</button></p></form>`;
+  const tog = () => { $('#cj-new').style.display = $('#cj-dest').value ? 'none' : ''; };
+  $('#cj-dest').onchange = tog; tog();
+  $('#cj-f').onsubmit = async e => {
+    e.preventDefault(); const btn = e.submitter || $('#cj-f button[type=submit]'); btn.disabled = true;
+    try {
+      const up = async k => {
+        const f = $('#cj-' + k).files[0]; if (!f) return p[k + '_doc_path'] || null;
+        if (f.size > 10 * 1024 * 1024) throw new Error('Cada documento puede ocupar 10 MB como máximo');
+        const ext = (f.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
+        const path = `${S.user.id}/${Date.now()}-${k}.${ext}`;
+        const { error } = await sb.storage.from('concierge-docs').upload(path, f, { contentType: f.type, upsert: false }); if (error) throw error; return path;
+      };
+      const [idp, act, ins] = [await up('id'), await up('activity'), await up('insurance')];
+      const v = id => $('#' + id).value.trim();
+      await q(sb.rpc('concierge_apply', { p: { name: v('cj-name'), email: v('cj-mail'), phone: v('cj-tel'), whatsapp: v('cj-wa'), destination_id: v('cj-dest') || null,
+        city: v('cj-city'), country: v('cj-country'), languages: v('cj-lang'), zones: v('cj-zones'), bio: v('cj-bio'), experience: v('cj-exp'),
+        entity: v('cj-ent'), legal_name: v('cj-legal'), tax_id: v('cj-tax'), address: v('cj-addr'), iban: v('cj-iban'),
+        id_doc_path: idp, activity_doc_path: act, insurance_doc_path: ins, accept_contract: $('#cj-ok').checked } }));
+      toast('Alta enviada. Te escribiremos cuando la revisemos.'); render();
+    } catch (er) { fail(er); btn.disabled = false; }
+  };
+}
+
+// Portal del concierge: solicitudes abiertas de su ciudad y sus ofertas
+async function conciergeMarket(head, c, seq) {
+  const [rows, mine, dest] = await Promise.all([q(sb.rpc('concierge_open_requests')), q(sb.from('concierge_offers').select('*').eq('concierge_id', c.id).order('updated_at', { ascending: false }).limit(200)),
+    c.destination_id ? q(sb.from('destinations').select('name,active,concierge_market').eq('id', c.destination_id).maybeSingle()) : null]);
+  const pct = c.offer_fee_pct ?? (await q(sb.from('billing_settings').select('concierge_offer_pct').limit(1).maybeSingle()).catch(() => null))?.concierge_offer_pct;
+  if (seq !== renderSeq) return;
+  const det = d => Object.entries(d || {}).filter(([, x]) => x !== null && x !== '' && typeof x !== 'object').slice(0, 12).map(([k, x]) => `<span class="mut small">${esc(k)}:</span> ${esc(x)}`).join(' · ');
+  const won = mine.filter(o => o.status === 'accepted');
+  app.innerHTML = head + `<div class="kpis"><div class="kpi"><b>${rows.length}</b>solicitudes abiertas en ${esc(dest?.name || 'tu ciudad')}</div><div class="kpi"><b>${mine.filter(o => o.status === 'sent').length}</b>ofertas enviadas</div>
+      <div class="kpi"><b>${won.length}</b>ofertas aceptadas</div><div class="kpi"><b>${eur(won.reduce((a, o) => a + Number(o.fee) - Number(o.vc_amount || 0), 0))}</b>para ti en tarifas aceptadas</div></div>
+    ${!dest?.concierge_market ? '<p class="note">En tu ciudad las solicitudes todavía no se reparten por ofertas. Te avisaremos cuando se abra.</p>' : ''}
+    <p class="mut small">Los datos de contacto del cliente se ven cuando acepta tu oferta. Tu tarifa es lo que cobras por gestionarlo todo${pct != null ? `; V Concierge se queda el ${esc(Number(pct))} % de cada tarifa aceptada` : ''}. Los servicios se reservan y se pagan a través de la plataforma.</p>
+    ${rows.length ? rows.map(r => `<details class="box" style="margin-bottom:12px"${r.my_offer_status ? '' : ' open'}><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> <span class="mut small">${esc(fdt(r.created_at))} · ${esc((r.lang || 'es').toUpperCase())}</span>
+        <span style="margin-inline-start:auto">${r.my_offer_status ? st(r.my_offer_status, COFFST) : '<span class="st pending">Sin tu oferta</span>'} <span class="mut small">${r.offers} oferta${r.offers === 1 ? '' : 's'}</span></span></summary>
+      <p style="white-space:pre-line">${esc(r.summary || '')}</p>${det(r.details) ? `<p class="small">${det(r.details)}</p>` : ''}
+      <form class="form" data-of="${esc(r.id)}" style="max-width:none"><div class="grid2"><label>Tu tarifa (€, IVA incluido)<input name="fee" type="number" min="0" step="1" required value="${esc(r.my_fee ?? '')}"></label>
+        <label>Coste estimado de los servicios (€, opcional)<input name="svc" type="number" min="0" step="1" value="${esc(r.my_services ?? '')}"></label>
+        <label>Válida durante<select name="days">${[1, 3, 7, 14].map(d => `<option value="${d}"${d === 3 ? ' selected' : ''}>${d} día${d > 1 ? 's' : ''}</option>`).join('')}</select></label></div>
+        <label>Tu propuesta para el cliente<textarea name="msg" required minlength="10" maxlength="3000" placeholder="Qué le organizas, cómo y qué incluye tu tarifa">${esc(r.my_message || '')}</textarea></label>
+        <div class="row"><button class="btn" type="submit">${r.my_offer_status === 'sent' ? 'Actualizar mi oferta' : 'Enviar mi oferta'}</button>${r.my_offer_status === 'sent' ? `<button class="btn ghost" type="button" data-ow="${esc(r.my_offer_id)}">Retirar</button>` : ''}</div></form></details>`).join('')
+      : '<p class="note">Ahora no hay solicitudes abiertas en tu ciudad. Te avisamos por email cuando llegue una.</p>'}
+    ${won.length ? `<h2>Ofertas aceptadas</h2><ul class="list">${won.map(o => `<li><a href="#/solicitud/${esc(o.request_id)}">Ver la solicitud y preparar la propuesta</a> · <b>${eur(o.fee)}</b> <span class="mut small">· V Concierge ${eur(o.vc_amount)} (${esc(Number(o.vc_pct))} %) · aceptada el ${esc(fdate(o.accepted_at))}</span></li>`).join('')}</ul>` : ''}`;
+  $$('[data-of]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const b = f.querySelector('button[type=submit]'); b.disabled = true;
+    try { await q(sb.rpc('concierge_send_offer', { p_request: f.dataset.of, p_fee: Number(f.fee.value), p_message: f.msg.value.trim(), p_services: f.svc.value === '' ? null : Number(f.svc.value), p_days: Number(f.days.value) }));
+      toast('Oferta enviada al cliente'); render(); } catch (er) { fail(er); b.disabled = false; }
+  });
+  $$('[data-ow]').forEach(b => b.onclick = async () => { try { await q(sb.rpc('concierge_withdraw_offer', { p_offer: b.dataset.ow })); toast('Oferta retirada'); render(); } catch (er) { fail(er); } });
+}
+
+// Solicitud del cliente: propuestas de los concierges de la ciudad
+async function offersBlock(r) {
+  const offs = await q(sb.from('concierge_offers').select('*').eq('request_id', r.id).in('status', ['sent', 'accepted']).order('fee')).catch(() => []);
+  if (!offs.length) return { html: '', bind: () => {} };
+  const cons = await q(sb.from('concierges').select('id,name,photo_path,languages,bio_es,bio_en,title_es,title_en').in('id', [...new Set(offs.map(o => o.concierge_id))])).catch(() => []);
+  const acc = offs.find(o => o.status === 'accepted');
+  const lst = acc ? [acc] : offs;
+  const now = Date.now();
+  const html = `<h2>${acc ? 'Tu concierge para esta solicitud' : 'Propuestas de concierges'}</h2>${acc ? '' : '<p class="mut small">Compara y elige la que prefieras. Al aceptar una, ese concierge se ocupa de todo y te envía la propuesta final con las reservas.</p>'}
+    ${lst.map(o => { const c = cons.find(x => x.id === o.concierge_id) || { name: 'Concierge' }; const live = o.status === 'sent' && new Date(o.valid_until).getTime() > now;
+      return `<div class="box" style="margin-bottom:12px"><div class="row">${avatar(c, 1)}<div><b>${esc(c.name)}</b><br><span class="mut small">${esc(cLangs(c))}</span></div>
+        <div style="margin-inline-start:auto;text-align:end"><b style="font-size:1.2em">${eur(o.fee)}</b><br><span class="mut small">tarifa del concierge</span></div></div>
+        ${o.services_estimate != null ? `<p class="small">Coste estimado de los servicios: <b>${eur(o.services_estimate)}</b></p>` : ''}
+        <p style="white-space:pre-line">${esc(o.message)}</p>${(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es) ? `<details><summary class="mut small" style="cursor:pointer">Sobre ${esc(c.name)}</summary><p class="small" style="white-space:pre-line">${esc(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es)}</p></details>` : ''}
+        ${acc ? st('accepted', COFFST) : live ? `<p class="row"><span class="mut small">Válida hasta ${esc(fdt(o.valid_until))}</span> <button class="btn" data-oa="${esc(o.id)}" style="margin-inline-start:auto">Elegir esta propuesta</button></p>` : '<p class="mut small">Esta propuesta ha caducado.</p>'}</div>`; }).join('')}`;
+  const bind = () => $$('[data-oa]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez para confirmar'; return; }
+    b.disabled = true; try { await q(sb.rpc('accept_concierge_offer', { p_offer: b.dataset.oa })); toast('Propuesta elegida. Tu concierge se pondrá en contacto contigo.'); render(); } catch (er) { fail(er); b.disabled = false; }
+  });
+  return { html, bind };
+}
+
+// Plataforma → Concierges: altas pendientes y ciudades
+async function adminConciergeMarket(seq) {
+  const [apps, pvs, dests, bs, offs] = await Promise.all([
+    q(sb.from('concierges').select('*').eq('self_registered', true).order('applied_at', { ascending: false })),
+    q(sb.from('concierge_private').select('*')), q(sb.from('destinations').select('*').order('sort')),
+    q(sb.from('billing_settings').select('id,concierge_offer_pct').limit(1).maybeSingle()),
+    q(sb.from('concierge_offers').select('concierge_id,status,fee,vc_amount'))]);
+  if (seq !== renderSeq) return;
+  const pv = id => pvs.find(p => p.concierge_id === id) || {};
+  const dn = id => dests.find(d => d.id === id);
+  const pend = apps.filter(a => a.status === 'pending');
+  const acc = offs.filter(o => o.status === 'accepted');
+  const box = document.createElement('section');
+  box.innerHTML = `<h2 style="margin-top:28px">Concierges externos <span class="mut small">· registro abierto en <a href="#/concierges">#/concierges</a></span></h2>
+    <div class="kpis"><div class="kpi"><b>${pend.length}</b>altas por revisar</div><div class="kpi"><b>${apps.filter(a => a.status === 'approved').length}</b>externos aprobados</div>
+      <div class="kpi"><b>${acc.length}</b>ofertas aceptadas</div><div class="kpi"><b>${eur(acc.reduce((a, o) => a + Number(o.vc_amount || 0), 0))}</b>comisión V Concierge</div></div>
+    <form class="form row" id="cm-pct" style="max-width:none;align-items:end"><label style="max-width:320px">Comisión general sobre la tarifa de los concierges (%)<input type="number" min="0" max="100" step="0.5" name="pct" value="${esc(bs?.concierge_offer_pct ?? 15)}"></label><button class="btn ghost" type="submit">Guardar</button><span class="mut small">A estipular. Cada concierge puede tener la suya al aprobarlo.</span></form>
+    <h3>Altas</h3>${apps.length ? apps.map(a => { const p = pv(a.id), d = dn(a.destination_id);
+      return `<details class="box" style="margin-bottom:10px"${a.status === 'pending' ? ' open' : ''}><summary class="row" style="cursor:pointer"><b>${esc(a.name)}</b> <span class="mut small">${esc(d?.name || a.destination_id || '')}${d?.pending ? ' (ciudad propuesta)' : ''} · ${esc(fdate(a.applied_at))}</span> <span style="margin-inline-start:auto">${st(a.status, CSTAT)}</span></summary>
+        <p class="small">${esc(a.email)} · ${esc(a.phone || '')}${a.whatsapp ? ' · WhatsApp ' + esc(a.whatsapp) : ''} · ${esc(cLangs(a))}${a.zones ? ' · ' + esc(a.zones) : ''}</p>
+        <p class="small"><b>${p.entity === 'company' ? 'Empresa' : 'Autónomo'}</b> · ${esc(p.legal_name || '')} · ${esc(p.tax_id || '')}${p.address ? ' · ' + esc(p.address) : ''}${p.iban_last4 ? ' · IBAN ···· ' + esc(p.iban_last4) : ''}</p>
+        ${a.bio_es ? `<p class="small" style="white-space:pre-line"><b>Presentación:</b> ${esc(a.bio_es)}</p>` : ''}${p.experience ? `<p class="small" style="white-space:pre-line"><b>Experiencia:</b> ${esc(p.experience)}</p>` : ''}
+        <p class="row">${[['id', 'Identidad', 'Sin documento de identidad'], ['activity', 'Alta o escritura', 'Sin alta ni escritura'], ['insurance', 'Seguro de RC', 'Sin seguro de RC']].map(([k, t, n]) => p[k + '_doc_path'] ? `<button class="btn ghost" type="button" data-cdoc="${esc(p[k + '_doc_path'])}">${t}</button>` : `<span class="mut small">${n}</span>`).join(' ')}</p>
+        <form class="form" data-crev="${esc(a.id)}" style="max-width:none"><div class="grid2"><label>Comisión de V Concierge para este concierge (%) <span class="mut small">(vacío = la general)</span><input name="pct" type="number" min="0" max="100" step="0.5" value="${esc(a.offer_fee_pct ?? '')}"></label>
+          <label>Nota <span class="mut small">(obligatoria para rechazar; la ve el concierge)</span><input name="note" maxlength="500" value="${esc(a.review_note || '')}"></label></div>
+          <div class="row">${a.status !== 'approved' ? '<button class="btn" type="submit" value="approved">Aprobar</button>' : ''}${a.status !== 'rejected' ? '<button class="btn ghost" type="submit" value="rejected">Rechazar</button>' : ''}${a.status === 'approved' ? '<button class="btn ghost" type="submit" value="suspended">Suspender</button><button class="btn ghost" type="submit" value="approved">Guardar comisión</button>' : ''}</div></form></details>`; }).join('') : '<p class="mut">Todavía no se ha registrado ningún concierge externo.</p>'}
+    <h3>Ciudades</h3><div class="scroll"><table class="stack"><thead><tr><th>Ciudad</th><th>Estado</th><th class="n">Concierges</th><th>Solicitudes por ofertas</th><th></th></tr></thead><tbody>
+    ${dests.map(d => `<tr><td>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}</td><td>${d.active ? '<span class="st active">Abierta</span>' : d.pending ? '<span class="st pending">Propuesta</span>' : '<span class="st">Cerrada</span>'}</td>
+      <td class="n">${apps.filter(a => a.destination_id === d.id && a.status === 'approved').length} / ${apps.filter(a => a.destination_id === d.id).length}</td>
+      <td><label class="chk"><input type="checkbox" data-dmk="${esc(d.id)}"${d.concierge_market ? ' checked' : ''}><span>${d.concierge_market ? 'Sí' : 'No, la gestiona la oficina'}</span></label></td>
+      <td>${!d.active ? `<button class="btn ghost" type="button" data-dop="${esc(d.id)}">Abrir ciudad</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mut small">«Abrir ciudad» la activa en la web. Con «Solicitudes por ofertas» las peticiones de esa ciudad van a sus concierges aprobados, que envían ofertas; sin marcar, las gestiona la oficina como hasta ahora.</p>`;
+  const anchor = $('.kpis'); if (anchor) anchor.after(box); else app.append(box);
+  $('#cm-pct').onsubmit = async e => { e.preventDefault(); try { await q(sb.from('billing_settings').update({ concierge_offer_pct: Number(e.target.pct.value) }).eq('id', bs.id)); toast('Comisión guardada'); } catch (er) { fail(er); } };
+  $$('[data-cdoc]').forEach(b => b.onclick = async () => { try { const { data, error } = await sb.storage.from('concierge-docs').createSignedUrl(b.dataset.cdoc, 300); if (error) throw error; window.open(data.signedUrl, '_blank', 'noopener'); } catch (er) { fail(er); } });
+  $$('[data-crev]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const dec = e.submitter?.value || 'approved';
+    try { await q(sb.rpc('concierge_review', { p_id: f.dataset.crev, p_decision: dec, p_note: f.note.value.trim() || null, p_pct: f.pct.value === '' ? null : Number(f.pct.value) }));
+      toast(dec === 'approved' ? 'Concierge aprobado' : dec === 'rejected' ? 'Alta rechazada' : 'Concierge suspendido'); render(); } catch (er) { fail(er); }
+  });
+  $$('[data-dmk]').forEach(x => x.onchange = async () => { try { await q(sb.from('destinations').update({ concierge_market: x.checked }).eq('id', x.dataset.dmk)); render(); } catch (er) { fail(er); x.checked = !x.checked; } });
+  $$('[data-dop]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez: se verá en la web'; return; }
+    try { await q(sb.from('destinations').update({ active: true, pending: false }).eq('id', b.dataset.dop)); toast('Ciudad abierta'); render(); } catch (er) { fail(er); }
+  });
+}
+
 // ===== Portal del concierge =====
 async function viewConciergePortal(tab, seq) {
   if (needLogin()) return;
   if (!isConcierge()) { app.innerHTML = '<h1>Acceso restringido</h1><p class="mut">Esta zona es para los concierges de V Concierge.</p>'; return; }
-  const c = S.conc; tab = tab || 'clientes';
-  const T = [['clientes', 'Mis clientes'], ['mensajes', 'Mensajes'], ['solicitudes', 'Solicitudes'], ['reservas', 'Reservas'], ['ficha', 'Mi ficha']];
+  const c = S.conc; tab = tab || (c.kind === 'external' ? 'ofertas' : 'clientes');
+  const T = [...(c.destination_id ? [['ofertas', 'Solicitudes de mi ciudad']] : []), ['clientes', 'Mis clientes'], ['mensajes', 'Mensajes'], ['solicitudes', 'Solicitudes'], ['reservas', 'Reservas'], ['ficha', 'Mi ficha']];
   const head = `<div class="row">${avatar(c, 1)}<h1 style="margin:0">${esc(c.name)}</h1></div><nav class="tabs" aria-label="Concierge">${T.map(([k, t]) => `<a href="#/concierge/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>';
+  if (tab === 'ofertas') return conciergeMarket(head, c, seq);
   const asg = await q(sb.from('client_concierge').select('client_id,assigned_at').eq('concierge_id', c.id));
   const ids = asg.map(a => a.client_id);
   const [profs, bks, reqs, mems] = ids.length ? await Promise.all([
