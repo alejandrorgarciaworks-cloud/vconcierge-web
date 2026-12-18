@@ -15,6 +15,106 @@ const PACK = {}; // idioma → { t: Map, p: Map(fuente de la expresión → plan
 const IDX = { en: 1, de: 2, fr: 3, it: 4 };
 
 const RAW = `
+Trabaja como concierge con V Concierge¦Work as a concierge with V Concierge¦Arbeiten Sie als Concierge mit V Concierge¦Devenez concierge avec V Concierge¦Lavora come concierge con V Concierge
+Si eres concierge en tu ciudad, regístrate y recibe las solicitudes de nuestros clientes en ella. Envía tu propuesta con tu propia tarifa: el cliente compara y elige. V Concierge se queda una comisión de cada reserva.¦If you are a concierge in your city, sign up and receive our clients' requests there. Send your proposal with your own fee: the client compares and chooses. V Concierge keeps a commission on each booking.¦Wenn Sie Concierge in Ihrer Stadt sind, registrieren Sie sich und erhalten Sie die Anfragen unserer Kunden dort. Senden Sie Ihr Angebot mit Ihrem eigenen Honorar: Der Kunde vergleicht und wählt. V Concierge behält eine Provision auf jede Buchung ein.¦Si vous êtes concierge dans votre ville, inscrivez-vous et recevez les demandes de nos clients sur place. Envoyez votre proposition avec vos propres honoraires : le client compare et choisit. V Concierge conserve une commission sur chaque réservation.¦Se sei concierge nella tua città, registrati e ricevi le richieste dei nostri clienti. Invia la tua proposta con la tua tariffa: il cliente confronta e sceglie. V Concierge trattiene una commissione su ogni prenotazione.
+Te registras y subes tus documentos¦You sign up and upload your documents¦Sie registrieren sich und laden Ihre Unterlagen hoch¦Vous vous inscrivez et téléchargez vos documents¦Ti registri e carichi i tuoi documenti
+Revisamos tu alta¦We review your application¦Wir prüfen Ihre Anmeldung¦Nous examinons votre inscription¦Esaminiamo la tua candidatura
+Recibes las solicitudes de tu ciudad y envías ofertas¦You receive the requests in your city and send offers¦Sie erhalten die Anfragen Ihrer Stadt und senden Angebote¦Vous recevez les demandes de votre ville et envoyez des offres¦Ricevi le richieste della tua città e invii offerte
+Si en tu ciudad aún no operamos, regístrate igualmente: la ciudad queda propuesta y te avisamos cuando la abramos.¦If we don't operate in your city yet, sign up anyway: the city is proposed and we'll let you know when we open it.¦Wenn wir in Ihrer Stadt noch nicht tätig sind, registrieren Sie sich trotzdem: Die Stadt wird vorgeschlagen und wir informieren Sie, sobald wir sie eröffnen.¦Si nous ne sommes pas encore présents dans votre ville, inscrivez-vous quand même : la ville est proposée et nous vous prévenons dès son ouverture.¦Se non operiamo ancora nella tua città, registrati comunque: la città viene proposta e ti avvisiamo quando la apriamo.
+Crea tu cuenta o entra para registrarte¦Create your account or sign in to apply¦Konto erstellen oder anmelden, um sich zu bewerben¦Créez votre compte ou connectez-vous pour postuler¦Crea il tuo account o accedi per candidarti
+Estado de tu alta:¦Application status:¦Status Ihrer Anmeldung:¦État de votre inscription :¦Stato della candidatura:
+enviada el¦sent on¦gesendet am¦envoyée le¦inviata il
+La estamos revisando. Te escribiremos al email que nos diste. Si quieres cambiar algo, corrígelo abajo y vuelve a enviarla.¦We are reviewing it. We'll write to the email you gave us. If you want to change anything, correct it below and send it again.¦Wir prüfen sie. Wir schreiben Ihnen an die angegebene E-Mail. Wenn Sie etwas ändern möchten, korrigieren Sie es unten und senden Sie sie erneut.¦Nous l'examinons. Nous vous écrirons à l'email indiqué. Pour modifier quelque chose, corrigez-le ci-dessous et renvoyez-la.¦La stiamo esaminando. Ti scriveremo all'email che ci hai dato. Se vuoi cambiare qualcosa, correggilo qui sotto e inviala di nuovo.
+Puedes corregirlo y enviarla de nuevo.¦You can correct it and send it again.¦Sie können es korrigieren und erneut senden.¦Vous pouvez la corriger et la renvoyer.¦Puoi correggerla e inviarla di nuovo.
+Tu ficha de concierge está aprobada.¦Your concierge profile is approved.¦Ihr Concierge-Profil ist freigegeben.¦Votre fiche de concierge est approuvée.¦Il tuo profilo di concierge è approvato.
+Ir a mi portal¦Go to my portal¦Zu meinem Portal¦Aller à mon portail¦Vai al mio portale
+Tu ficha de concierge está suspendida. Escríbenos a¦Your concierge profile is suspended. Write to us at¦Ihr Concierge-Profil ist gesperrt. Schreiben Sie uns an¦Votre fiche de concierge est suspendue. Écrivez-nous à¦Il tuo profilo di concierge è sospeso. Scrivici a
+Nombre visible para los clientes¦Name shown to clients¦Für Kunden sichtbarer Name¦Nom visible par les clients¦Nome visibile ai clienti
+Email profesional¦Business email¦Geschäftliche E-Mail¦Email professionnel¦Email professionale
+(opcional)¦(optional)¦(optional)¦(facultatif)¦(facoltativo)
+Tu ciudad¦Your city¦Ihre Stadt¦Votre ville¦La tua città
+Ciudad donde trabajas¦City where you work¦Stadt, in der Sie arbeiten¦Ville où vous travaillez¦Città in cui lavori
+Otra ciudad (la propongo)¦Another city (I'll propose it)¦Andere Stadt (ich schlage sie vor)¦Autre ville (je la propose)¦Altra città (la propongo)
+Idiomas que hablas¦Languages you speak¦Ihre Sprachen¦Langues parlées¦Lingue che parli
+(códigos separados por comas: es, en, fr…)¦(codes separated by commas: es, en, fr…)¦(Codes durch Kommas getrennt: es, en, fr…)¦(codes séparés par des virgules : es, en, fr…)¦(codici separati da virgole: es, en, fr…)
+Zonas que cubres¦Areas you cover¦Gebiete, die Sie abdecken¦Zones que vous couvrez¦Zone che copri
+Presentación para los clientes¦Introduction for clients¦Vorstellung für Kunden¦Présentation pour les clients¦Presentazione per i clienti
+Experiencia¦Experience¦Erfahrung¦Expérience¦Esperienza
+(solo la ve V Concierge: dónde has trabajado, especialidades, referencias)¦(only V Concierge sees it: where you have worked, specialities, references)¦(nur für V Concierge sichtbar: wo Sie gearbeitet haben, Spezialgebiete, Referenzen)¦(visible uniquement par V Concierge : où vous avez travaillé, spécialités, références)¦(la vede solo V Concierge: dove hai lavorato, specialità, referenze)
+Trabajas como¦You work as¦Sie arbeiten als¦Vous travaillez en tant que¦Lavori come
+Nombre fiscal o razón social¦Legal or company name¦Rechtlicher Name oder Firmenname¦Nom légal ou raison sociale¦Nome legale o ragione sociale
+NIF, NIE o número fiscal de tu país¦Tax ID number in your country¦Steuernummer Ihres Landes¦Numéro fiscal de votre pays¦Codice fiscale o partita IVA del tuo paese
+Dirección fiscal¦Registered address¦Steueranschrift¦Adresse fiscale¦Indirizzo fiscale
+IBAN para tus pagos¦IBAN for your payments¦IBAN für Ihre Zahlungen¦IBAN pour vos paiements¦IBAN per i tuoi pagamenti
+(solo guardamos los 4 últimos dígitos)¦(we only store the last 4 digits)¦(wir speichern nur die letzten 4 Ziffern)¦(nous ne conservons que les 4 derniers chiffres)¦(conserviamo solo le ultime 4 cifre)
+Documentos¦Documents¦Unterlagen¦Documents¦Documenti
+PDF o foto, de 10 MB como máximo. Solo los ve V Concierge.¦PDF or photo, 10 MB maximum. Only V Concierge sees them.¦PDF oder Foto, höchstens 10 MB. Nur V Concierge sieht sie.¦PDF ou photo, 10 Mo maximum. Seul V Concierge les voit.¦PDF o foto, massimo 10 MB. Li vede solo V Concierge.
+Documento de identidad o pasaporte¦ID card or passport¦Personalausweis oder Reisepass¦Pièce d'identité ou passeport¦Documento d'identità o passaporto
+Alta de autónomo o escritura de la empresa¦Self-employment registration or company deed¦Gewerbeanmeldung oder Gründungsurkunde¦Inscription d'indépendant ou statuts de la société¦Iscrizione come libero professionista o atto costitutivo
+Seguro de responsabilidad civil profesional¦Professional liability insurance¦Berufshaftpflichtversicherung¦Assurance responsabilité civile professionnelle¦Assicurazione di responsabilità civile professionale
+Ya subido. Sube otro solo si quieres cambiarlo.¦Already uploaded. Upload another only if you want to replace it.¦Bereits hochgeladen. Laden Sie nur ein neues hoch, wenn Sie es ersetzen möchten.¦Déjà téléchargé. N'en téléchargez un autre que pour le remplacer.¦Già caricato. Caricane un altro solo se vuoi sostituirlo.
+Acepto las condiciones para concierges de V Concierge: trato directo con el cliente a través de la plataforma, mi tarifa en cada oferta, la comisión de V Concierge en cada reserva y la confidencialidad de los datos de los clientes.¦I accept the V Concierge terms for concierges: direct dealings with the client through the platform, my fee in each offer, the V Concierge commission on each booking and the confidentiality of client data.¦Ich akzeptiere die Bedingungen von V Concierge für Concierges: direkter Kontakt mit dem Kunden über die Plattform, mein Honorar in jedem Angebot, die Provision von V Concierge auf jede Buchung und die Vertraulichkeit der Kundendaten.¦J'accepte les conditions de V Concierge pour les concierges : relation directe avec le client via la plateforme, mes honoraires dans chaque offre, la commission de V Concierge sur chaque réservation et la confidentialité des données des clients.¦Accetto le condizioni di V Concierge per i concierge: rapporto diretto con il cliente tramite la piattaforma, la mia tariffa in ogni offerta, la commissione di V Concierge su ogni prenotazione e la riservatezza dei dati dei clienti.
+Enviar mi alta¦Send my application¦Anmeldung senden¦Envoyer mon inscription¦Invia la mia candidatura
+Enviar de nuevo¦Send again¦Erneut senden¦Renvoyer¦Invia di nuovo
+Alta enviada. Te escribiremos cuando la revisemos.¦Application sent. We'll write to you once we've reviewed it.¦Anmeldung gesendet. Wir melden uns, sobald wir sie geprüft haben.¦Inscription envoyée. Nous vous écrirons après l'avoir examinée.¦Candidatura inviata. Ti scriveremo quando l'avremo esaminata.
+Cada documento puede ocupar 10 MB como máximo¦Each document can be up to 10 MB¦Jedes Dokument darf höchstens 10 MB groß sein¦Chaque document peut faire 10 Mo au maximum¦Ogni documento può pesare al massimo 10 MB
+Propuestas de concierges¦Concierge proposals¦Concierge-Angebote¦Propositions de concierges¦Proposte dei concierge
+Tu concierge para esta solicitud¦Your concierge for this request¦Ihr Concierge für diese Anfrage¦Votre concierge pour cette demande¦Il tuo concierge per questa richiesta
+Compara y elige la que prefieras. Al aceptar una, ese concierge se ocupa de todo y te envía la propuesta final con las reservas.¦Compare and choose the one you prefer. When you accept one, that concierge takes care of everything and sends you the final proposal with the bookings.¦Vergleichen Sie und wählen Sie Ihr bevorzugtes Angebot. Sobald Sie eines annehmen, kümmert sich dieser Concierge um alles und sendet Ihnen den endgültigen Vorschlag mit den Buchungen.¦Comparez et choisissez celle que vous préférez. Une fois acceptée, ce concierge s'occupe de tout et vous envoie la proposition finale avec les réservations.¦Confronta e scegli quella che preferisci. Quando ne accetti una, quel concierge si occupa di tutto e ti invia la proposta finale con le prenotazioni.
+tarifa del concierge¦concierge fee¦Concierge-Honorar¦honoraires du concierge¦tariffa del concierge
+Coste estimado de los servicios:¦Estimated cost of services:¦Geschätzte Kosten der Leistungen:¦Coût estimé des services :¦Costo stimato dei servizi:
+Elegir esta propuesta¦Choose this proposal¦Dieses Angebot wählen¦Choisir cette proposition¦Scegli questa proposta
+Esta propuesta ha caducado.¦This proposal has expired.¦Dieses Angebot ist abgelaufen.¦Cette proposition a expiré.¦Questa proposta è scaduta.
+Propuesta elegida. Tu concierge se pondrá en contacto contigo.¦Proposal chosen. Your concierge will get in touch with you.¦Angebot gewählt. Ihr Concierge wird sich bei Ihnen melden.¦Proposition choisie. Votre concierge vous contactera.¦Proposta scelta. Il tuo concierge ti contatterà.
+No elegida¦Not chosen¦Nicht gewählt¦Non retenue¦Non scelta
+Suspendido¦Suspended¦Gesperrt¦Suspendu¦Sospeso
+Solicitudes de mi ciudad¦Requests in my city¦Anfragen in meiner Stadt¦Demandes de ma ville¦Richieste della mia città
+solicitudes abiertas en¦open requests in¦offene Anfragen in¦demandes ouvertes à¦richieste aperte a
+ofertas enviadas¦offers sent¦gesendete Angebote¦offres envoyées¦offerte inviate
+ofertas aceptadas¦offers accepted¦angenommene Angebote¦offres acceptées¦offerte accettate
+pendiente de cobrar¦pending payment to you¦noch auszuzahlen¦à vous verser¦da incassare
+cobrado¦paid to you¦ausgezahlt¦versé¦incassato
+En tu ciudad las solicitudes todavía no se reparten por ofertas. Te avisaremos cuando se abra.¦In your city requests are not yet distributed through offers. We'll let you know when it opens.¦In Ihrer Stadt werden Anfragen noch nicht über Angebote verteilt. Wir informieren Sie, sobald es so weit ist.¦Dans votre ville, les demandes ne sont pas encore attribuées par offres. Nous vous préviendrons à l'ouverture.¦Nella tua città le richieste non sono ancora assegnate tramite offerte. Ti avviseremo quando si aprirà.
+Los datos de contacto del cliente se ven cuando acepta tu oferta.¦The client's contact details are shown when they accept your offer.¦Die Kontaktdaten des Kunden sehen Sie, sobald er Ihr Angebot annimmt.¦Les coordonnées du client s'affichent lorsqu'il accepte votre offre.¦I dati di contatto del cliente si vedono quando accetta la tua offerta.
+Tu tarifa es lo que cobras por gestionarlo todo.¦Your fee is what you charge for handling everything.¦Ihr Honorar ist das, was Sie für die gesamte Organisation berechnen.¦Vos honoraires sont ce que vous facturez pour tout organiser.¦La tua tariffa è quanto chiedi per occuparti di tutto.
+Comisión de V Concierge sobre cada tarifa aceptada:¦V Concierge commission on each accepted fee:¦Provision von V Concierge auf jedes angenommene Honorar:¦Commission de V Concierge sur chaque honoraire accepté :¦Commissione di V Concierge su ogni tariffa accettata:
+Los servicios se reservan y se pagan a través de la plataforma.¦Services are booked and paid through the platform.¦Leistungen werden über die Plattform gebucht und bezahlt.¦Les services sont réservés et payés via la plateforme.¦I servizi si prenotano e si pagano tramite la piattaforma.
+Sin tu oferta¦No offer from you¦Ohne Ihr Angebot¦Sans votre offre¦Senza la tua offerta
+Ofertas recibidas:¦Offers received:¦Erhaltene Angebote:¦Offres reçues :¦Offerte ricevute:
+Tu tarifa (€, IVA incluido)¦Your fee (€, VAT included)¦Ihr Honorar (€, inkl. MwSt.)¦Vos honoraires (€, TVA incluse)¦La tua tariffa (€, IVA inclusa)
+Coste estimado de los servicios (€, opcional)¦Estimated cost of services (€, optional)¦Geschätzte Kosten der Leistungen (€, optional)¦Coût estimé des services (€, facultatif)¦Costo stimato dei servizi (€, facoltativo)
+Válida durante¦Valid for¦Gültig für¦Valable pendant¦Valida per
+1 día¦1 day¦1 Tag¦1 jour¦1 giorno
+3 días¦3 days¦3 Tage¦3 jours¦3 giorni
+14 días¦14 days¦14 Tage¦14 jours¦14 giorni
+Tu propuesta para el cliente¦Your proposal for the client¦Ihr Angebot für den Kunden¦Votre proposition pour le client¦La tua proposta per il cliente
+@Qué le organizas, cómo y qué incluye tu tarifa¦What you will arrange, how, and what your fee includes¦Was Sie organisieren, wie und was Ihr Honorar umfasst¦Ce que vous organisez, comment et ce que comprennent vos honoraires¦Cosa organizzi, come e cosa include la tua tariffa
+Enviar mi oferta¦Send my offer¦Mein Angebot senden¦Envoyer mon offre¦Invia la mia offerta
+Actualizar mi oferta¦Update my offer¦Mein Angebot aktualisieren¦Mettre à jour mon offre¦Aggiorna la mia offerta
+Oferta enviada al cliente¦Offer sent to the client¦Angebot an den Kunden gesendet¦Offre envoyée au client¦Offerta inviata al cliente
+Ahora no hay solicitudes abiertas en tu ciudad. Te avisamos por email cuando llegue una.¦There are no open requests in your city right now. We'll email you when one arrives.¦Derzeit gibt es keine offenen Anfragen in Ihrer Stadt. Wir benachrichtigen Sie per E-Mail, sobald eine eingeht.¦Aucune demande ouverte dans votre ville pour le moment. Nous vous écrirons dès qu'une arrive.¦Al momento non ci sono richieste aperte nella tua città. Ti avvisiamo via email quando ne arriva una.
+Tus tarifas¦Your fees¦Ihre Honorare¦Vos honoraires¦Le tue tariffe
+Tu tarifa va en la propuesta como honorarios de gestión. El cliente la paga con el viaje y V Concierge te paga tu parte cuando está cobrada.¦Your fee goes into the proposal as the management fee. The client pays it with the trip and V Concierge pays you your share once it has been collected.¦Ihr Honorar erscheint im Angebot als Bearbeitungsgebühr. Der Kunde zahlt es mit der Reise und V Concierge zahlt Ihnen Ihren Anteil, sobald es eingegangen ist.¦Vos honoraires figurent dans la proposition comme frais de gestion. Le client les paie avec le voyage et V Concierge vous verse votre part une fois encaissée.¦La tua tariffa entra nella proposta come compenso di gestione. Il cliente la paga con il viaggio e V Concierge ti paga la tua parte quando è incassata.
+Tarifa¦Fee¦Honorar¦Honoraires¦Tariffa
+Preparando la propuesta¦Preparing the proposal¦Angebot in Vorbereitung¦Proposition en préparation¦Proposta in preparazione
+Pendiente de pago del cliente¦Awaiting client payment¦Zahlung des Kunden ausstehend¦En attente du paiement du client¦In attesa del pagamento del cliente
+Cobrada: te la pagamos¦Collected: we'll pay you¦Eingegangen: wir zahlen Sie aus¦Encaissée : nous vous la versons¦Incassata: te la paghiamo
+Son tu tarifa aceptada por el cliente y no se pueden cambiar.¦This is your fee as accepted by the client and cannot be changed.¦Dies ist Ihr vom Kunden angenommenes Honorar und kann nicht geändert werden.¦Ce sont vos honoraires acceptés par le client ; ils ne peuvent pas être modifiés.¦È la tua tariffa accettata dal cliente e non si può modificare.
+V Concierge retiene¦V Concierge keeps¦V Concierge behält¦V Concierge conserve¦V Concierge trattiene
+y te paga¦and pays you¦und zahlt Ihnen¦et vous verse¦e ti paga
+cuando el cliente paga el viaje.¦when the client pays for the trip.¦sobald der Kunde die Reise bezahlt.¦lorsque le client paie le voyage.¦quando il cliente paga il viaggio.
+Trabaja como concierge¦Work as a concierge¦Als Concierge arbeiten¦Devenir concierge¦Lavora come concierge
+Inicia sesión para registrarte como concierge¦Sign in to register as a concierge¦Melden Sie sich an, um sich als Concierge zu registrieren¦Connectez-vous pour vous inscrire comme concierge¦Accedi per registrarti come concierge
+Faltan datos obligatorios (nombre, email, teléfono, nombre fiscal y NIF)¦Required details are missing (name, email, phone, legal name and tax ID)¦Pflichtangaben fehlen (Name, E-Mail, Telefon, rechtlicher Name und Steuernummer)¦Des données obligatoires manquent (nom, email, téléphone, nom légal et numéro fiscal)¦Mancano dati obbligatori (nome, email, telefono, nome legale e codice fiscale)
+Tienes que aceptar las condiciones para concierges¦You must accept the terms for concierges¦Sie müssen die Bedingungen für Concierges akzeptieren¦Vous devez accepter les conditions pour les concierges¦Devi accettare le condizioni per i concierge
+Sube tu documento de identidad y el alta de autónomo o la escritura de la empresa¦Upload your ID and your self-employment registration or company deed¦Laden Sie Ihren Ausweis und Ihre Gewerbeanmeldung oder Gründungsurkunde hoch¦Téléchargez votre pièce d'identité et votre inscription d'indépendant ou les statuts de la société¦Carica il documento d'identità e l'iscrizione come libero professionista o l'atto costitutivo
+Indica tu ciudad y tu país¦Enter your city and country¦Geben Sie Ihre Stadt und Ihr Land an¦Indiquez votre ville et votre pays¦Indica la tua città e il tuo paese
+Ya tienes una ficha de concierge¦You already have a concierge profile¦Sie haben bereits ein Concierge-Profil¦Vous avez déjà une fiche de concierge¦Hai già un profilo di concierge
+Esta solicitud ya no admite ofertas¦This request no longer accepts offers¦Diese Anfrage nimmt keine Angebote mehr an¦Cette demande n'accepte plus d'offres¦Questa richiesta non accetta più offerte
+Explica tu propuesta al cliente (mínimo 10 caracteres)¦Explain your proposal to the client (at least 10 characters)¦Erläutern Sie dem Kunden Ihr Angebot (mindestens 10 Zeichen)¦Expliquez votre proposition au client (10 caractères minimum)¦Spiega la tua proposta al cliente (almeno 10 caratteri)
+Tu ficha de concierge no está aprobada¦Your concierge profile is not approved¦Ihr Concierge-Profil ist nicht freigegeben¦Votre fiche de concierge n'est pas approuvée¦Il tuo profilo di concierge non è approvato
+Ya aceptaste otra oferta para esta solicitud¦You have already accepted another offer for this request¦Sie haben für diese Anfrage bereits ein anderes Angebot angenommen¦Vous avez déjà accepté une autre offre pour cette demande¦Hai già accettato un'altra offerta per questa richiesta
+Este concierge ya no está disponible¦This concierge is no longer available¦Dieser Concierge ist nicht mehr verfügbar¦Ce concierge n'est plus disponible¦Questo concierge non è più disponibile
 Confirmar mi habitación¦Confirm my room¦Mein Zimmer bestätigen¦Confirmer ma chambre¦Conferma la mia camera
 Entrar para reservar¦Sign in to book¦Zum Buchen anmelden¦Se connecter pour réserver¦Accedi per prenotare
 Este código QR ya no es válido. Pide uno nuevo en recepción.¦This QR code is no longer valid. Ask reception for a new one.¦Dieser QR-Code ist nicht mehr gültig. Fragen Sie an der Rezeption nach einem neuen.¦Ce QR code n'est plus valable. Demandez-en un nouveau à la réception.¦Questo codice QR non è più valido. Chiedine uno nuovo alla reception.
@@ -2943,6 +3043,7 @@ const P = [
   [/^Desde (.+)$/, m => `${D.get('Desde')[IDX[L] - 1]} ${m[1]}`],
   [/^Hasta (.+)$/, m => `${D.get('Hasta')[IDX[L] - 1]} ${m[1]}`],
   [/^Máximo (.+)$/, m => [`Up to ${m[1]}`, `Bis ${m[1]}`, `Jusqu'à ${m[1]}`, `Fino a ${m[1]}`][IDX[L] - 1]],
+  [/^(.+) \(próximamente\)$/, m => [`${m[1]} (coming soon)`, `${m[1]} (demnächst)`, `${m[1]} (bientôt)`, `${m[1]} (prossimamente)`][IDX[L] - 1]],
   [/^Añadido a tu viaje: (\d+) paradas$/, m => [`Added to your trip: ${m[1]} stops`, `Zu Ihrer Reise hinzugefügt: ${m[1]} Stationen`, `Ajouté à votre voyage : ${m[1]} étapes`, `Aggiunto al tuo viaggio: ${m[1]} tappe`][IDX[L] - 1]]
 ];
 

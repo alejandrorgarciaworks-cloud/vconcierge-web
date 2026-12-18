@@ -1111,6 +1111,9 @@ async function viewRequest(id, seq) {
     return;
   }
   // Gestor: editor de la versión en borrador
+  // 18 dic: si un concierge externo ganó la solicitud, su tarifa aceptada va fija como honorarios
+  const offAcc = (await q(sb.from('concierge_offers').select('fee,vc_pct,vc_amount').eq('request_id', id).eq('status', 'accepted').maybeSingle()).catch(() => null));
+  if (seq !== renderSeq) return;
   const draft = props.find(p => p.status === 'draft'), last = props[0];
   const ed = S.propEd && S.propEd.req === id ? S.propEd : (S.propEd = draft ? { req: id, id: draft.id, title: draft.title, intro: draft.intro || '', fee: draft.fee, valid_until: draft.valid_until || '', items: its(draft.id).map(i => ({ ...i, starts_at: toLocal(i.starts_at), ends_at: toLocal(i.ends_at) })) } : null);
   const accepted = props.some(p => p.status === 'accepted');
@@ -1130,7 +1133,7 @@ async function viewRequest(id, seq) {
         <label>Precio unitario (€)<input type="number" min="0" step="0.01" data-f="unit_price" value="${esc(it.unit_price ?? '')}" required></label></div>
         <button class="btn ghost sm bad" type="button" data-rm="${n}">Quitar</button></fieldset>`).join('')}</div>
       <div class="row"><button class="btn ghost sm" type="button" id="pe-as">Añadir servicio del catálogo</button><button class="btn ghost sm" type="button" id="pe-ac">Añadir línea libre</button></div>
-      <label style="max-width:260px">Honorarios de gestión (€)<input type="number" min="0" step="1" id="pe-f" value="${esc(ed.fee || 0)}"></label>
+      <label style="max-width:260px">Honorarios de gestión (€)<input type="number" min="0" step="1" id="pe-f" value="${esc(offAcc ? offAcc.fee : (ed.fee || 0))}"${offAcc ? ' readonly' : ''}></label>${offAcc ? `<p class="note small"><span>Son tu tarifa aceptada por el cliente y no se pueden cambiar.</span> <span>V Concierge retiene</span> ${eur(offAcc.vc_amount)} (${esc(Number(offAcc.vc_pct))} %) <span>y te paga</span> <b>${eur(Number(offAcc.fee) - Number(offAcc.vc_amount || 0))}</b> <span>cuando el cliente paga el viaje.</span></p>` : ''}
       <p class="mut small">Las líneas del catálogo se convierten en reservas de cada proveedor cuando el cliente acepta. Las líneas libres y los honorarios los gestiona V Concierge.</p>
       <div class="row"><button class="btn ghost" type="submit" data-act="save">Guardar borrador</button><button class="btn" type="submit" data-act="send">Guardar y enviar al cliente</button></div></form>`;
   } else if (!accepted) html += `<p><button class="btn" id="pe-new">${last ? 'Nueva versión a partir de la última' : 'Preparar la propuesta'}</button></p>`;
@@ -3799,6 +3802,7 @@ async function viewAccount(sec, seq) {
 
 // ===== Concierges externos (18 dic 2026): alta abierta con revisión, ofertas por ciudad =====
 const CSTAT = { pending: 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', suspended: 'Suspendido' };
+const CEARN = { proposal: 'Preparando la propuesta', awaiting_payment: 'Pendiente de pago del cliente', due: 'Cobrada: te la pagamos', paid: 'Pagada', cancelled: 'Cancelada' };
 const COFFST = { sent: 'Enviada', accepted: 'Aceptada', rejected: 'No elegida', withdrawn: 'Retirada' };
 const cLangs = c => (c.languages || []).map(x => String(x).toUpperCase()).join(' · ');
 async function viewConciergeJoin(seq) {
@@ -3811,12 +3815,12 @@ async function viewConciergeJoin(seq) {
   const pv = me ? await q(sb.from('concierge_private').select('*').eq('concierge_id', me.id).maybeSingle()).catch(() => null) : null;
   if (seq !== renderSeq) return;
   if (me && ['approved', 'suspended'].includes(me.status)) {
-    app.innerHTML = intro + (me.status === 'approved' ? `<p class="note">Tu ficha de concierge está aprobada.</p><p><a class="btn" href="#/concierge/ofertas">Ir a mi portal</a></p>` : `<p class="note">Tu ficha de concierge está suspendida. Escríbenos a ${esc(CONTACT?.email || 'info@vconcierge.es')}.</p>`); return;
+    app.innerHTML = intro + (me.status === 'approved' ? `<p class="note">Tu ficha de concierge está aprobada.</p><p><a class="btn" href="#/concierge/ofertas">Ir a mi portal</a></p>` : `<p class="note"><span>Tu ficha de concierge está suspendida. Escríbenos a</span> <a href="mailto:${esc(CONTACT?.email || 'info@vconcierge.es')}">${esc(CONTACT?.email || 'info@vconcierge.es')}</a></p>`); return;
   }
   const c = me || {}, p = pv || {};
   const open = dests.filter(d => d.active || d.pending);
-  const stBox = me ? `<div class="box" style="margin:14px 0"><b>Estado de tu alta:</b> ${st(me.status, CSTAT)} <span class="mut small">· enviada el ${esc(fdate(me.applied_at))}</span>
-    ${me.status === 'rejected' && me.review_note ? `<p class="small" style="margin:8px 0 0"><b>Motivo:</b> ${esc(me.review_note)}. Puedes corregirlo y enviarla de nuevo.</p>` : me.status === 'pending' ? '<p class="mut small" style="margin:8px 0 0">La estamos revisando. Te escribiremos al email que nos diste. Si quieres cambiar algo, corrígelo abajo y vuelve a enviarla.</p>' : ''}</div>` : '';
+  const stBox = me ? `<div class="box" style="margin:14px 0"><b>Estado de tu alta:</b> ${st(me.status, CSTAT)} <span class="mut small">· <span>enviada el</span> ${esc(fdate(me.applied_at))}</span>
+    ${me.status === 'rejected' && me.review_note ? `<p class="small" style="margin:8px 0 0"><b>Motivo:</b> ${esc(me.review_note)}</p><p class="small" style="margin:4px 0 0">Puedes corregirlo y enviarla de nuevo.</p>` : me.status === 'pending' ? '<p class="mut small" style="margin:8px 0 0">La estamos revisando. Te escribiremos al email que nos diste. Si quieres cambiar algo, corrígelo abajo y vuelve a enviarla.</p>' : ''}</div>` : '';
   const doc = (k, label, req) => `<label>${label}${req ? '' : ' <span class="mut small">(opcional)</span>'}<input type="file" id="cj-${k}" accept="application/pdf,image/jpeg,image/png,image/webp"${req && !p[k + '_doc_path'] ? ' required' : ''}>${p[k + '_doc_path'] ? '<span class="mut small">Ya subido. Sube otro solo si quieres cambiarlo.</span>' : ''}</label>`;
   app.innerHTML = intro + stBox + `<form class="form" id="cj-f" style="max-width:760px">
     <h2>Tus datos</h2>
@@ -3869,24 +3873,28 @@ async function viewConciergeJoin(seq) {
 async function conciergeMarket(head, c, seq) {
   const [rows, mine, dest] = await Promise.all([q(sb.rpc('concierge_open_requests')), q(sb.from('concierge_offers').select('*').eq('concierge_id', c.id).order('updated_at', { ascending: false }).limit(200)),
     c.destination_id ? q(sb.from('destinations').select('name,active,concierge_market').eq('id', c.destination_id).maybeSingle()) : null]);
+  const earn = await q(sb.rpc('concierge_earnings')).catch(() => []);
   const pct = c.offer_fee_pct ?? (await q(sb.from('billing_settings').select('concierge_offer_pct').limit(1).maybeSingle()).catch(() => null))?.concierge_offer_pct;
   if (seq !== renderSeq) return;
   const det = d => Object.entries(d || {}).filter(([, x]) => x !== null && x !== '' && typeof x !== 'object').slice(0, 12).map(([k, x]) => `<span class="mut small">${esc(k)}:</span> ${esc(x)}`).join(' · ');
   const won = mine.filter(o => o.status === 'accepted');
-  app.innerHTML = head + `<div class="kpis"><div class="kpi"><b>${rows.length}</b>solicitudes abiertas en ${esc(dest?.name || 'tu ciudad')}</div><div class="kpi"><b>${mine.filter(o => o.status === 'sent').length}</b>ofertas enviadas</div>
-      <div class="kpi"><b>${won.length}</b>ofertas aceptadas</div><div class="kpi"><b>${eur(won.reduce((a, o) => a + Number(o.fee) - Number(o.vc_amount || 0), 0))}</b>para ti en tarifas aceptadas</div></div>
+  app.innerHTML = head + `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>solicitudes abiertas en</span> <span translate="no">${esc(dest?.name || '')}</span></div><div class="kpi"><b>${mine.filter(o => o.status === 'sent').length}</b>ofertas enviadas</div>
+      <div class="kpi"><b>${won.length}</b>ofertas aceptadas</div><div class="kpi"><b>${eur(earn.filter(e => e.state === 'due').reduce((a, e) => a + Number(e.net), 0))}</b>pendiente de cobrar</div><div class="kpi"><b>${eur(earn.filter(e => e.state === 'paid').reduce((a, e) => a + Number(e.net), 0))}</b>cobrado</div></div>
     ${!dest?.concierge_market ? '<p class="note">En tu ciudad las solicitudes todavía no se reparten por ofertas. Te avisaremos cuando se abra.</p>' : ''}
-    <p class="mut small">Los datos de contacto del cliente se ven cuando acepta tu oferta. Tu tarifa es lo que cobras por gestionarlo todo${pct != null ? `; V Concierge se queda el ${esc(Number(pct))} % de cada tarifa aceptada` : ''}. Los servicios se reservan y se pagan a través de la plataforma.</p>
+    <p class="mut small"><span>Los datos de contacto del cliente se ven cuando acepta tu oferta.</span> <span>Tu tarifa es lo que cobras por gestionarlo todo.</span>${pct != null ? ` <span>Comisión de V Concierge sobre cada tarifa aceptada:</span> ${esc(Number(pct))} %.` : ''} <span>Los servicios se reservan y se pagan a través de la plataforma.</span></p>
     ${rows.length ? rows.map(r => `<details class="box" style="margin-bottom:12px"${r.my_offer_status ? '' : ' open'}><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> <span class="mut small">${esc(fdt(r.created_at))} · ${esc((r.lang || 'es').toUpperCase())}</span>
-        <span style="margin-inline-start:auto">${r.my_offer_status ? st(r.my_offer_status, COFFST) : '<span class="st pending">Sin tu oferta</span>'} <span class="mut small">${r.offers} oferta${r.offers === 1 ? '' : 's'}</span></span></summary>
+        <span style="margin-inline-start:auto">${r.my_offer_status ? st(r.my_offer_status, COFFST) : '<span class="st pending">Sin tu oferta</span>'} <span class="mut small"><span>Ofertas recibidas:</span> ${r.offers}</span></span></summary>
       <p style="white-space:pre-line">${esc(r.summary || '')}</p>${det(r.details) ? `<p class="small">${det(r.details)}</p>` : ''}
       <form class="form" data-of="${esc(r.id)}" style="max-width:none"><div class="grid2"><label>Tu tarifa (€, IVA incluido)<input name="fee" type="number" min="0" step="1" required value="${esc(r.my_fee ?? '')}"></label>
         <label>Coste estimado de los servicios (€, opcional)<input name="svc" type="number" min="0" step="1" value="${esc(r.my_services ?? '')}"></label>
-        <label>Válida durante<select name="days">${[1, 3, 7, 14].map(d => `<option value="${d}"${d === 3 ? ' selected' : ''}>${d} día${d > 1 ? 's' : ''}</option>`).join('')}</select></label></div>
+        <label>Válida durante<select name="days">${[1, 3, 7, 14].map(d => `<option value="${d}"${d === 3 ? ' selected' : ''}>${d === 1 ? '1 día' : d + ' días'}</option>`).join('')}</select></label></div>
         <label>Tu propuesta para el cliente<textarea name="msg" required minlength="10" maxlength="3000" placeholder="Qué le organizas, cómo y qué incluye tu tarifa">${esc(r.my_message || '')}</textarea></label>
         <div class="row"><button class="btn" type="submit">${r.my_offer_status === 'sent' ? 'Actualizar mi oferta' : 'Enviar mi oferta'}</button>${r.my_offer_status === 'sent' ? `<button class="btn ghost" type="button" data-ow="${esc(r.my_offer_id)}">Retirar</button>` : ''}</div></form></details>`).join('')
       : '<p class="note">Ahora no hay solicitudes abiertas en tu ciudad. Te avisamos por email cuando llegue una.</p>'}
-    ${won.length ? `<h2>Ofertas aceptadas</h2><ul class="list">${won.map(o => `<li><a href="#/solicitud/${esc(o.request_id)}">Ver la solicitud y preparar la propuesta</a> · <b>${eur(o.fee)}</b> <span class="mut small">· V Concierge ${eur(o.vc_amount)} (${esc(Number(o.vc_pct))} %) · aceptada el ${esc(fdate(o.accepted_at))}</span></li>`).join('')}</ul>` : ''}`;
+    ${earn.length ? `<h2>Tus tarifas</h2><p class="mut small">Tu tarifa va en la propuesta como honorarios de gestión. El cliente la paga con el viaje y V Concierge te paga tu parte cuando está cobrada.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>Solicitud</th><th>Aceptada</th><th class="n">Tarifa</th><th class="n">V Concierge</th><th class="n">Para ti</th><th>Estado</th></tr></thead><tbody>
+      ${earn.map(e => `<tr><td><a href="#/solicitud/${esc(e.request_id)}">${esc(e.request_ref)}</a></td><td>${esc(fdate(e.accepted_at))}</td><td class="n">${eur(e.fee)}</td><td class="n">${eur(e.vc_amount)} <span class="mut small">(${esc(Number(e.vc_pct))} %)</span></td><td class="n"><b>${eur(e.net)}</b></td>
+        <td>${st(e.state, CEARN)}${e.paid_at ? ` <span class="mut small">${esc(fdate(e.paid_at))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   $$('[data-of]').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const b = f.querySelector('button[type=submit]'); b.disabled = true;
     try { await q(sb.rpc('concierge_send_offer', { p_request: f.dataset.of, p_fee: Number(f.fee.value), p_message: f.msg.value.trim(), p_services: f.svc.value === '' ? null : Number(f.svc.value), p_days: Number(f.days.value) }));
@@ -3907,9 +3915,9 @@ async function offersBlock(r) {
     ${lst.map(o => { const c = cons.find(x => x.id === o.concierge_id) || { name: 'Concierge' }; const live = o.status === 'sent' && new Date(o.valid_until).getTime() > now;
       return `<div class="box" style="margin-bottom:12px"><div class="row">${avatar(c, 1)}<div><b>${esc(c.name)}</b><br><span class="mut small">${esc(cLangs(c))}</span></div>
         <div style="margin-inline-start:auto;text-align:end"><b style="font-size:1.2em">${eur(o.fee)}</b><br><span class="mut small">tarifa del concierge</span></div></div>
-        ${o.services_estimate != null ? `<p class="small">Coste estimado de los servicios: <b>${eur(o.services_estimate)}</b></p>` : ''}
-        <p style="white-space:pre-line">${esc(o.message)}</p>${(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es) ? `<details><summary class="mut small" style="cursor:pointer">Sobre ${esc(c.name)}</summary><p class="small" style="white-space:pre-line">${esc(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es)}</p></details>` : ''}
-        ${acc ? st('accepted', COFFST) : live ? `<p class="row"><span class="mut small">Válida hasta ${esc(fdt(o.valid_until))}</span> <button class="btn" data-oa="${esc(o.id)}" style="margin-inline-start:auto">Elegir esta propuesta</button></p>` : '<p class="mut small">Esta propuesta ha caducado.</p>'}</div>`; }).join('')}`;
+        ${o.services_estimate != null ? `<p class="small"><span>Coste estimado de los servicios:</span> <b>${eur(o.services_estimate)}</b></p>` : ''}
+        <p style="white-space:pre-line">${esc(o.message)}</p>${(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es) ? `<details><summary class="mut small" style="cursor:pointer"><span>Sobre</span> <span translate="no">${esc(c.name)}</span></summary><p class="small" style="white-space:pre-line">${esc(getLang() === 'es' ? c.bio_es : c.bio_en || c.bio_es)}</p></details>` : ''}
+        ${acc ? st('accepted', COFFST) : live ? `<p class="row"><span class="mut small"><span>Válida hasta</span> ${esc(fdt(o.valid_until))}</span> <button class="btn" data-oa="${esc(o.id)}" style="margin-inline-start:auto">Elegir esta propuesta</button></p>` : '<p class="mut small">Esta propuesta ha caducado.</p>'}</div>`; }).join('')}`;
   const bind = () => $$('[data-oa]').forEach(b => b.onclick = async () => {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez para confirmar'; return; }
     b.disabled = true; try { await q(sb.rpc('accept_concierge_offer', { p_offer: b.dataset.oa })); toast('Propuesta elegida. Tu concierge se pondrá en contacto contigo.'); render(); } catch (er) { fail(er); b.disabled = false; }
@@ -3924,6 +3932,7 @@ async function adminConciergeMarket(seq) {
     q(sb.from('concierge_private').select('*')), q(sb.from('destinations').select('*').order('sort')),
     q(sb.from('billing_settings').select('id,concierge_offer_pct').limit(1).maybeSingle()),
     q(sb.from('concierge_offers').select('concierge_id,status,fee,vc_amount'))]);
+  const earn = await q(sb.rpc('concierge_earnings')).catch(() => []);
   if (seq !== renderSeq) return;
   const pv = id => pvs.find(p => p.concierge_id === id) || {};
   const dn = id => dests.find(d => d.id === id);
@@ -3943,6 +3952,12 @@ async function adminConciergeMarket(seq) {
         <form class="form" data-crev="${esc(a.id)}" style="max-width:none"><div class="grid2"><label>Comisión de V Concierge para este concierge (%) <span class="mut small">(vacío = la general)</span><input name="pct" type="number" min="0" max="100" step="0.5" value="${esc(a.offer_fee_pct ?? '')}"></label>
           <label>Nota <span class="mut small">(obligatoria para rechazar; la ve el concierge)</span><input name="note" maxlength="500" value="${esc(a.review_note || '')}"></label></div>
           <div class="row">${a.status !== 'approved' ? '<button class="btn" type="submit" value="approved">Aprobar</button>' : ''}${a.status !== 'rejected' ? '<button class="btn ghost" type="submit" value="rejected">Rechazar</button>' : ''}${a.status === 'approved' ? '<button class="btn ghost" type="submit" value="suspended">Suspender</button><button class="btn ghost" type="submit" value="approved">Guardar comisión</button>' : ''}</div></form></details>`; }).join('') : '<p class="mut">Todavía no se ha registrado ningún concierge externo.</p>'}
+    <h3>Pagos a concierges</h3>${(() => { const due = earn.filter(e => e.state === 'due'); const byC = [...new Set(due.map(e => e.concierge_id))];
+      return byC.length ? byC.map(cid => { const L = due.filter(e => e.concierge_id === cid); return `<form class="box form" data-cpay="${esc(cid)}" style="max-width:none;margin-bottom:10px"><b>${esc(L[0].concierge_name)}</b>
+        <ul class="list">${L.map(e => `<li><label class="chk"><input type="checkbox" name="o" value="${esc(e.offer_id)}" checked><span>${esc(e.request_ref)} · <span>tarifa</span> ${eur(e.fee)} − V Concierge ${eur(e.vc_amount)} = <b>${eur(e.net)}</b></span></label></li>`).join('')}</ul>
+        <div class="row" style="align-items:end"><label style="max-width:320px">Referencia de la transferencia<input name="ref" maxlength="80"></label><button class="btn" type="submit">Marcar pagado</button></div></form>`; }).join('')
+        : '<p class="mut">No hay tarifas cobradas pendientes de pagar a concierges.</p>'; })()}
+    ${earn.some(e => e.state === 'paid') ? `<details><summary class="mut small" style="cursor:pointer">Tarifas ya pagadas</summary><ul class="list">${earn.filter(e => e.state === 'paid').map(e => `<li>${esc(e.concierge_name)} · ${esc(e.request_ref)} · <b>${eur(e.net)}</b> <span class="mut small">${esc(fdate(e.paid_at))}</span></li>`).join('')}</ul></details>` : ''}
     <h3>Ciudades</h3><div class="scroll"><table class="stack"><thead><tr><th>Ciudad</th><th>Estado</th><th class="n">Concierges</th><th>Solicitudes por ofertas</th><th></th></tr></thead><tbody>
     ${dests.map(d => `<tr><td>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}</td><td>${d.active ? '<span class="st active">Abierta</span>' : d.pending ? '<span class="st pending">Propuesta</span>' : '<span class="st">Cerrada</span>'}</td>
       <td class="n">${apps.filter(a => a.destination_id === d.id && a.status === 'approved').length} / ${apps.filter(a => a.destination_id === d.id).length}</td>
@@ -3950,6 +3965,11 @@ async function adminConciergeMarket(seq) {
       <td>${!d.active ? `<button class="btn ghost" type="button" data-dop="${esc(d.id)}">Abrir ciudad</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <p class="mut small">«Abrir ciudad» la activa en la web. Con «Solicitudes por ofertas» las peticiones de esa ciudad van a sus concierges aprobados, que envían ofertas; sin marcar, las gestiona la oficina como hasta ahora.</p>`;
   const anchor = $('.kpis'); if (anchor) anchor.after(box); else app.append(box);
+  $$('[data-cpay]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const ids = [...f.querySelectorAll('input[name=o]:checked')].map(x => x.value);
+    if (!ids.length) return toast('Marca al menos una tarifa', true);
+    try { await q(sb.rpc('pay_concierge', { p_concierge: f.dataset.cpay, p_offers: ids, p_reference: f.ref.value.trim() || null })); toast('Pago al concierge registrado'); render(); } catch (er) { fail(er); }
+  });
   $('#cm-pct').onsubmit = async e => { e.preventDefault(); try { await q(sb.from('billing_settings').update({ concierge_offer_pct: Number(e.target.pct.value) }).eq('id', bs.id)); toast('Comisión guardada'); } catch (er) { fail(er); } };
   $$('[data-cdoc]').forEach(b => b.onclick = async () => { try { const { data, error } = await sb.storage.from('concierge-docs').createSignedUrl(b.dataset.cdoc, 300); if (error) throw error; window.open(data.signedUrl, '_blank', 'noopener'); } catch (er) { fail(er); } });
   $$('[data-crev]').forEach(f => f.onsubmit = async e => {
