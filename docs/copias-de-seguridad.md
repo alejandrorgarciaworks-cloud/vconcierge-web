@@ -59,7 +59,12 @@ Una copia que nunca se ha restaurado no es una copia. Con un proyecto Supabase *
 bash scripts/restaurar-copia.sh copia.tar.gz.age clave-copias-vconcierge.txt "postgresql://...proyecto-de-pruebas..."
 ```
 
-El script se niega a restaurar sobre producción. Al terminar deja los archivos (fotos y documentos) en una carpeta «archivos-restaurados-…» sin cifrar: súbelos al proyecto de pruebas y bórrala. Anotar fecha y resultado en el registro de actividad.
+El script se niega a restaurar sobre producción. Los archivos (fotos y documentos) nunca quedan sin cifrar en el disco:
+
+- Si antes defines `DEST_PROJECT_REF`, `DEST_S3_REGION`, `DEST_S3_KEY_ID` y `DEST_S3_SECRET` del proyecto de pruebas, el script los sube directamente a sus buckets y los comprueba.
+- Si no, los guarda cifrados con la misma clave en `archivos-restaurados-….tar.gz.age`. Para subirlos después: `bash scripts/restaurar-copia.sh --subir-archivos archivos-restaurados-….tar.gz.age clave-copias-vconcierge.txt` con esas cuatro variables definidas.
+
+La carpeta temporal se crea en memoria cuando el sistema lo permite y se borra siempre al terminar. Anotar fecha y resultado en el registro de actividad.
 
 ## Archivos
 
