@@ -2989,6 +2989,19 @@ Adjunta tu CV¦Attach your CV¦Lebenslauf anhängen¦Joignez votre CV¦Allega il
 El CV puede ocupar 5 MB como máximo¦Your CV can be 5 MB at most¦Der Lebenslauf darf höchstens 5 MB groß sein¦Le CV ne doit pas dépasser 5 Mo¦Il CV può pesare al massimo 5 MB
 El CV tiene que ser PDF o Word¦Your CV must be a PDF or Word file¦Der Lebenslauf muss eine PDF- oder Word-Datei sein¦Le CV doit être un fichier PDF ou Word¦Il CV deve essere un file PDF o Word
 @Español, inglés…¦Spanish, English…¦Spanisch, Englisch…¦Espagnol, anglais…¦Spagnolo, inglese…
+Su propia web, sin comisión¦Their own website, no commission¦Eigene Website, ohne Provision¦Son propre site, sans commission¦Il proprio sito, senza commissione
+El organizador vende las entradas en su propia web, con sus precios y condiciones.¦The organiser sells tickets on their own website, with their own prices and terms.¦Der Veranstalter verkauft die Tickets auf seiner eigenen Website, zu seinen Preisen und Bedingungen.¦L'organisateur vend les billets sur son propre site, avec ses prix et ses conditions.¦L'organizzatore vende i biglietti sul proprio sito, con i suoi prezzi e le sue condizioni.
+Este establecimiento gestiona sus reservas en su propia web, con sus precios y condiciones.¦This venue handles its bookings on its own website, with its own prices and terms.¦Dieses Lokal verwaltet seine Reservierungen auf seiner eigenen Website, zu seinen Preisen und Bedingungen.¦Cet établissement gère ses réservations sur son propre site, avec ses prix et ses conditions.¦Questo locale gestisce le prenotazioni sul proprio sito, con i suoi prezzi e le sue condizioni.
+Comprar en la web del organizador¦Buy on the organiser's website¦Auf der Website des Veranstalters kaufen¦Acheter sur le site de l'organisateur¦Acquista sul sito dell'organizzatore
+Reservar en la web del establecimiento¦Book on the venue's website¦Auf der Website des Lokals reservieren¦Réserver sur le site de l'établissement¦Prenota sul sito del locale
+Se abre en una pestaña nueva. El pago y la atención de esa compra los da el propio organizador.¦Opens in a new tab. Payment and support for that purchase are provided by the organiser.¦Öffnet sich in einem neuen Tab. Zahlung und Betreuung dieses Kaufs übernimmt der Veranstalter selbst.¦S'ouvre dans un nouvel onglet. Le paiement et le service de cet achat sont assurés par l'organisateur.¦Si apre in una nuova scheda. Il pagamento e l'assistenza per questo acquisto sono a cura dell'organizzatore.
+Prefiero que lo gestione mi concierge¦I'd rather my concierge handled it¦Mein Concierge soll sich darum kümmern¦Je préfère que mon concierge s'en occupe¦Preferisco che se ne occupi il mio concierge
+Se compra en su web¦Bought on their website¦Kauf auf deren Website¦S'achète sur leur site¦Si acquista sul loro sito
+venta directa del establecimiento¦direct sale by the venue¦Direktverkauf des Lokals¦vente directe de l'établissement¦vendita diretta del locale
+Venta en tu propia web¦Sales on your own website¦Verkauf auf Ihrer eigenen Website¦Vente sur votre propre site¦Vendita sul tuo sito
+Mis clientes reservan o compran en mi web de entradas o reservas¦My customers book or buy on my own ticketing or booking website¦Meine Kunden reservieren oder kaufen auf meiner eigenen Ticket- oder Reservierungsseite¦Mes clients réservent ou achètent sur mon propre site de billetterie ou de réservation¦I miei clienti prenotano o acquistano sul mio sito di biglietteria o prenotazioni
+Enlace de tu página de venta¦Link to your sales page¦Link zu Ihrer Verkaufsseite¦Lien de votre page de vente¦Link alla tua pagina di vendita
+Vendo las entradas en mi propia web de venta¦I sell tickets on my own sales website¦Ich verkaufe die Tickets auf meiner eigenen Verkaufsseite¦Je vends les billets sur mon propre site de vente¦Vendo i biglietti sul mio sito di vendita
 `;
 
 const D = new Map(); // texto en español → [en, de, fr, it]
