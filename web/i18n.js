@@ -3050,6 +3050,8 @@ Cargo¦Role¦Funktion¦Fonction¦Ruolo
 Teléfono de contacto el día del servicio¦Contact phone on the day¦Kontakttelefon am Tag des Service¦Téléphone de contact le jour du service¦Telefono di contatto il giorno del servizio
 Detalles para el cliente¦Details for the client¦Details für den Kunden¦Détails pour le client¦Dettagli per il cliente
 Detalles (inglés)¦Details (English)¦Details (Englisch)¦Détails (anglais)¦Dettagli (inglese)
+de cada reserva del catálogo (nunca más de la mitad de lo que gana V Concierge); con la colección privada activa, el 50 % de la ganancia neta¦of each catalogue booking (never more than half of what V Concierge earns); with the private collection active, 50% of the net earnings¦jeder Katalogbuchung (nie mehr als die Hälfte dessen, was V Concierge verdient); mit aktiver Privatkollektion 50 % des Nettogewinns¦de chaque réservation du catalogue (jamais plus de la moitié de ce que gagne V Concierge) ; avec la collection privée active, 50 % du bénéfice net¦di ogni prenotazione del catalogo (mai più della metà di quanto guadagna V Concierge); con la collezione privata attiva, il 50% del guadagno netto
+La mitad del rappel que paga cada proveedor por tus clientes¦Half of the rebate each provider pays for your clients¦Die Hälfte des Rabatts, den jeder Anbieter für Ihre Kunden zahlt¦La moitié du rappel que chaque prestataire paie pour vos clients¦La metà del rappel che ogni fornitore paga per i tuoi clienti
 `;
 
 const D = new Map(); // texto en español → [en, de, fr, it]
