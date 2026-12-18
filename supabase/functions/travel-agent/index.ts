@@ -5,6 +5,7 @@
 // Cuando el plan está claro lo muestra como tarjeta (herramienta propose_plan); el cliente pide desde la web el
 // presupuesto sin compromiso, que crea la solicitud y avisa al concierge de la ciudad. El asistente nunca crea
 // solicitudes ni reservas por su cuenta y nunca ve datos de pago.
+// Guía mundial: agent_world_plans (2.400 planes, 80 destinos), herramienta world_plans; los locales sin comprobar se ofrecen como «a confirmar».
 // Límite: 60 mensajes al día por usuario y 20 por visitante sin cuenta. No guarda las conversaciones.
 // Secretos: ANTHROPIC_API_KEY (sin clave responde en modo demostración). Opcional: AGENT_MODEL.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -21,15 +22,16 @@ const LANG_NAME: Record<string, string> = { es: "español", en: "English", de: "
 
 // ---- Contexto (se recarga cada 10 minutos) ----
 type Svc = { id: string; title: string; cat: string; dest: string; zone: string; from: number; unit: string; cap: number | null };
-let ctx: { at: number; cities: string; catalog: string; knowledge: string; news: string; svc: Map<string, Svc> } | null = null;
+let ctx: { at: number; cities: string; catalog: string; knowledge: string; news: string; world: string; svc: Map<string, Svc> } | null = null;
 async function context() {
   if (ctx && Date.now() - ctx.at < 600_000) return ctx;
-  const [dests, cats, svcs, know, news] = await Promise.all([
+  const [dests, cats, svcs, know, news, wp] = await Promise.all([
     db.from("destinations").select("id,name,country,active,concierge_market").order("sort"),
     db.from("categories").select("id,name_es,name_en"),
     db.from("services").select("id,title_es,title_en,category_id,destination_id,zone,price_from,price_unit,capacity").eq("status", "published").order("featured", { ascending: false }).limit(250),
     db.from("agent_knowledge").select("destination_id,topic,content").eq("active", true),
     db.from("agent_briefings").select("place,day,content").gte("day", new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)).order("day", { ascending: false }),
+    db.from("agent_world_plans").select("region,destination").eq("active", true).limit(5000),
   ]);
   const active = (dests.data || []).filter((d: any) => d.active);
   const dname = new Map((dests.data || []).map((d: any) => [d.id, d.name]));
@@ -42,7 +44,10 @@ async function context() {
   const knowledge = (know.data || []).map((k: any) => `## ${dname.get(k.destination_id) || "General"} · ${k.topic}\n${k.content}`).join("\n\n");
   const seen = new Set<string>();
   const newsTxt = (news.data || []).filter((n: any) => !seen.has(n.place) && seen.add(n.place)).map((n: any) => `## ${n.place === "mundo" ? "Mundo" : dname.get(n.place) || n.place} (${n.day})\n${n.content}`).join("\n\n") || "(todavía no hay novedades guardadas)";
-  ctx = { at: Date.now(), cities: active.map((d: any) => `${d.name} (${d.country})`).join(", ") || "Ibiza (ES)", catalog, knowledge, news: newsTxt, svc };
+  const byRegion = new Map<string, Set<string>>();
+  for (const w of wp.data || []) { if (!byRegion.has(w.region)) byRegion.set(w.region, new Set()); byRegion.get(w.region)!.add(w.destination); }
+  const world = [...byRegion.entries()].map(([r, set]) => `- ${r}: ${[...set].join("; ")}`).join("\n") || "(sin planes cargados)";
+  ctx = { at: Date.now(), world, cities: active.map((d: any) => `${d.name} (${d.country})`).join(", ") || "Ibiza (ES)", catalog, knowledge, news: newsTxt, svc };
   return ctx;
 }
 
@@ -60,9 +65,12 @@ QUÉ OFRECES
 2. Si el cliente quiere otra cosa, otra ciudad o algo que no está en el catálogo, le ofreces igualmente las mejores alternativas de lujo (hoteles, restaurantes, experiencias, barcos, villas, traslados privados) y le explicas que su concierge puede organizarlo todo.
 3. Estudia bien cada plan: por qué encaja con lo que el cliente busca, el mejor momento del día o del año, un detalle que marque la diferencia. Que al leerlo tenga ganas de reservarlo ya, sin presionar.
 4. Pregunta solo lo necesario, una o dos cosas cada vez: ciudad, fechas aproximadas, número de personas, ocasión y estilo, presupuesto si hace falta.
-5. Cuando el plan esté claro (ciudad, fechas aproximadas y personas), llama a la herramienta propose_plan con el plan. Después, en una o dos frases, invita al cliente a pedir el presupuesto cerrado y sin compromiso con el botón de la tarjeta: su concierge de la zona se lo envía a la mayor brevedad.
+5. Para cualquier viaje fuera de nuestras ciudades, consulta primero la herramienta world_plans: es nuestra guía propia de 2.400 planes de lujo en 80 destinos (30 por destino, ordenados por los 10 ejes V: Llegada, Puertas, Mesa, Oficio, Naturaleza, Noche, Calma, Familia, Celebración y Blanco). Combina varios ejes según la ocasión y el estilo del cliente y añade tu conocimiento del país. Destinos de la guía:
+${c.world}
+6. Cuando el plan esté claro (ciudad, fechas aproximadas y personas), llama a la herramienta propose_plan con el plan. Después, en una o dos frases, invita al cliente a pedir el presupuesto cerrado y sin compromiso con el botón de la tarjeta: su concierge de la zona se lo envía a la mayor brevedad.
 
 REGLAS
+- Los locales de la guía world_plans tienen un estado de comprobación. Si el estado no es «abierto», no afirmes que está abierto ni que hay disponibilidad: di que el concierge lo confirma con el local antes de cerrar el plan. Nunca propongas un local marcado «cerrado». Si dudas, busca en la web.
 - No inventes nunca precios, disponibilidad, nombres, teléfonos ni fechas. Del catálogo das el precio «desde»; fuera del catálogo, solo precios orientativos y diciendo que lo son. No confirmas reservas: el presupuesto cerrado lo envía el concierge.
 - Para lo que cambia (aperturas, cierres, eventos, horarios, normas, huelgas, tiempo) usa las novedades del día y, si dudas o el cliente pregunta por algo reciente, busca en la web. Di de cuándo es el dato.
 - Solo recomiendas opciones legales y responsables: villas con licencia turística, chárter con licencia, traslados con licencia, respeto a la posidonia y a las normas locales.
@@ -100,6 +108,23 @@ const PLAN_TOOL = {
     required: ["city", "title", "items", "summary"],
   },
 };
+
+const WORLD_TOOL = {
+  name: "world_plans",
+  description: "Devuelve los planes de lujo de la guía de V Concierge para un destino o un país (eje, plan, local y estado de comprobación del local). Úsala antes de proponer planes fuera de nuestras ciudades.",
+  input_schema: { type: "object", properties: { place: { type: "string", description: "Destino, ciudad o país, en español (p. ej. «Kioto», «Japón», «Costa Amalfitana»)" }, axis: { type: "string", description: "Opcional: uno de los 10 ejes V" } }, required: ["place"] },
+};
+const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+async function worldPlans(input: any) {
+  const place = String(input?.place || "").slice(0, 80).trim();
+  if (place.length < 2) return "Indica un destino o un país.";
+  const { data } = await db.from("agent_world_plans").select("destination,country,axis,plan,venue,venue_status,venue_checked_at").eq("active", true).limit(5000);
+  const f = fold(place); const ax = input?.axis ? fold(String(input.axis)) : "";
+  const hits = (data || []).filter((r: any) => (fold(r.destination).includes(f) || fold(r.country).includes(f) || f.includes(fold(r.destination.replace(/\s*\(.*\)$/, "")))) && (!ax || fold(r.axis) === ax) && r.venue_status !== "cerrado");
+  if (!hits.length) return `No hay planes en la guía para «${place}». Usa tu conocimiento y, si hace falta, busca en la web.`;
+  const st: Record<string, string> = { abierto: "local comprobado", pendiente: "local sin comprobar: lo confirma el concierge", dudoso: "local dudoso: lo confirma el concierge", sin_local: "" };
+  return hits.slice(0, 90).map((r: any) => `${r.destination} · ${r.axis} · ${r.plan}${r.venue ? " · " + r.venue : ""}${st[r.venue_status] ? " (" + st[r.venue_status] + (r.venue_checked_at ? ", " + r.venue_checked_at : "") + ")" : ""}`).join("\n");
+}
 
 type Msg = { role: "user" | "assistant"; content: string };
 function clean(msgs: unknown): Msg[] {
@@ -160,11 +185,11 @@ Deno.serve(async (req) => {
   let plan: any = null;
   const sources: { url: string; title: string }[] = [];
   let text = "";
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1200, system: sys, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, PLAN_TOOL], messages: conv }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 1200, system: sys, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }, PLAN_TOOL, WORLD_TOOL], messages: conv }),
     });
     if (!r.ok) { console.error("Anthropic", r.status, (await r.text()).slice(0, 400)); return out({ error: "upstream" }, 502); }
     const d = await r.json();
@@ -175,10 +200,11 @@ Deno.serve(async (req) => {
     const uses = (d.content || []).filter((b: any) => b.type === "tool_use");
     if (d.stop_reason === "pause_turn") continue;
     if (d.stop_reason !== "tool_use" || !uses.length) break;
-    const results = uses.map((u: any) => {
+    const results = await Promise.all(uses.map(async (u: any) => {
+      if (u.name === "world_plans") return { type: "tool_result", tool_use_id: u.id, content: await worldPlans(u.input) };
       if (u.name === "propose_plan") { plan = sanitizePlan(u.input, c.svc); return { type: "tool_result", tool_use_id: u.id, content: "Tarjeta mostrada al cliente con el botón «Pedir presupuesto sin compromiso»." }; }
       return { type: "tool_result", tool_use_id: u.id, content: "Herramienta no disponible.", is_error: true };
-    });
+    }));
     conv.push({ role: "user", content: results });
     text += text && !/\n$/.test(text) ? "\n\n" : "";
   }
