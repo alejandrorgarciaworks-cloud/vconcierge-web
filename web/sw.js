@@ -2,7 +2,7 @@
 // Los archivos de la web se piden primero a la red (así siempre se ve la última versión) y, si no hay
 // conexión, se sirven de la copia guardada. La librería de Supabase y las tipografías están en la propia web y se guardan al instalar.
 // Las llamadas a la base de datos (Supabase) nunca se guardan: los datos siempre son los del momento.
-const VERSION = 'vc-2026-12-18-12';
+const VERSION = 'vc-2026-12-18-13';
 const SHELL = ['./', './index.html', './app.js', './i18n.js', './qr.js', './datepick.js', './stack.js', './config.js', './manifest.webmanifest',
   './vendor/supabase-js-2.49.4.mjs', './fonts/fonts.css', './fonts/dm-sans-latin-opsz-normal.woff2', './fonts/cormorant-garamond-latin-600-normal.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
