@@ -119,11 +119,26 @@ async function worldPlans(input: any) {
   const place = String(input?.place || "").slice(0, 80).trim();
   if (place.length < 2) return "Indica un destino o un país.";
   const { data } = await db.from("agent_world_plans").select("destination,country,axis,plan,venue,venue_status,venue_checked_at").eq("active", true).limit(5000);
-  const f = fold(place); const ax = input?.axis ? fold(String(input.axis)) : "";
+  const ALIAS: Record<string, string> = { "ee. uu.": "estados unidos", "eeuu": "estados unidos", "ee.uu.": "estados unidos", "usa": "estados unidos", "uk": "reino unido", "inglaterra": "reino unido", "emiratos": "emiratos arabes", "dubai": "dubai", "japan": "japon", "italy": "italia", "france": "francia", "greece": "grecia", "spain": "espana" };
+  let f = fold(place); f = ALIAS[f] || f; const ax = input?.axis ? fold(String(input.axis)) : "";
   const hits = (data || []).filter((r: any) => (fold(r.destination).includes(f) || fold(r.country).includes(f) || f.includes(fold(r.destination.replace(/\s*\(.*\)$/, "")))) && (!ax || fold(r.axis) === ax) && r.venue_status !== "cerrado");
   if (!hits.length) return `No hay planes en la guía para «${place}». Usa tu conocimiento y, si hace falta, busca en la web.`;
   const st: Record<string, string> = { abierto: "local comprobado", pendiente: "local sin comprobar: lo confirma el concierge", dudoso: "local dudoso: lo confirma el concierge", sin_local: "" };
-  return hits.slice(0, 90).map((r: any) => `${r.destination} · ${r.axis} · ${r.plan}${r.venue ? " · " + r.venue : ""}${st[r.venue_status] ? " (" + st[r.venue_status] + (r.venue_checked_at ? ", " + r.venue_checked_at : "") + ")" : ""}`).join("\n");
+  // Varios destinos (un país entero): hasta 10 planes por destino, uno por eje, primero los de local comprobado
+  const dests = [...new Set(hits.map((r: any) => r.destination))];
+  let pick = hits;
+  if (dests.length > 3 && !ax) {
+    const rank: Record<string, number> = { abierto: 0, sin_local: 1, pendiente: 2, dudoso: 3 };
+    pick = [];
+    for (const d of dests) {
+      const seenAx = new Set<string>();
+      for (const r of hits.filter((h: any) => h.destination === d).sort((x: any, y: any) => (rank[x.venue_status] ?? 9) - (rank[y.venue_status] ?? 9))) {
+        if (!seenAx.has(r.axis)) { seenAx.add(r.axis); pick.push(r); }
+      }
+    }
+  }
+  const head = dests.length > 3 && !ax ? `Destinos de la guía en «${place}»: ${dests.join("; ")}. Para ver los 30 planes de uno, consulta ese destino.\n` : "";
+  return head + pick.slice(0, 120).map((r: any) => `${r.destination} · ${r.axis} · ${r.plan}${r.venue ? " · " + r.venue : ""}${st[r.venue_status] ? " (" + st[r.venue_status] + (r.venue_checked_at ? ", " + r.venue_checked_at : "") + ")" : ""}`).join("\n");
 }
 
 type Msg = { role: "user" | "assistant"; content: string };
