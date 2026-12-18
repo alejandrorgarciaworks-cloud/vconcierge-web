@@ -126,6 +126,16 @@ table.act td{vertical-align:top}table.act pre{white-space:pre-wrap;word-break:br
 .mailmenu{position:absolute;z-index:60;min-width:220px;display:flex;flex-direction:column;padding:6px;background:#15120c;border:1px solid rgba(212,175,95,.55);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 14px rgba(233,207,142,.18)}
 .mailmenu a,.mailmenu button{display:block;text-align:start;padding:10px 12px;border-radius:9px;background:none;border:0;color:var(--ink);font:500 14px "DM Sans",sans-serif;text-decoration:none;cursor:pointer}
 .mailmenu a:hover,.mailmenu button:hover,.mailmenu a:focus-visible,.mailmenu button:focus-visible{background:#1f1a12;color:var(--gold2);outline:none}
+.agbox{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:var(--bg2);margin:18px 0 10px;overflow:hidden}
+.agbox .cmsgs{min-height:320px;max-height:62vh;padding:18px}
+.cmsg.ai{background:#15120c;border-color:rgba(212,175,95,.35);white-space:normal}
+.cmsg.ai p{margin:0 0 8px}.cmsg.ai p:last-child{margin-bottom:0}.cmsg.ai ul{margin:4px 0 8px;padding-inline-start:20px}
+.agsrc a{color:var(--mut)}
+.agplan{align-self:stretch;border:1px solid var(--gold);border-radius:16px;padding:16px 18px;background:linear-gradient(180deg,#1a1610,#0f0d09);box-shadow:0 0 18px rgba(212,175,95,.12)}
+.agplan h3{margin:2px 0 4px;font:500 24px "Cormorant Garamond",serif;color:var(--gold2)}.agplan ul{padding-inline-start:18px;margin:10px 0 14px}.agplan li{margin:6px 0}
+.agtips{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 12px}
+#ag-f{display:flex;gap:10px;align-items:flex-end;padding:12px 18px;border-top:1px solid var(--line)}#ag-f label{flex:1;margin:0}#ag-f textarea{width:100%;resize:vertical}
+.agq{margin:0 0 14px}
 @media(max-width:640px){footer .ft-cols{column-gap:22px}footer .ft-cta{width:100%}footer .ft-cta .chip{flex:1 1 auto;justify-content:center}}
 `; document.head.appendChild(st); })();
 // Vuelos privados (16 dic, decisión del usuario): con importes tan altos la pasarela de tarjeta se lleva demasiado.
@@ -422,7 +432,7 @@ function renderNav() {
   const cur = href => (href === '#/' ? h === '#/' || h === '' : h.startsWith(href)) ? ' aria-current="page"' : '';
   const prov = provOrgs().length || S.roles.includes('provider');
   // Menú principal (público)
-  const L = collOnly() ? [['#/', 'Explorar'], ['#/viajes', 'Mi viaje']] : [['#/', 'Explorar'], ['#/planes', 'Planes'], ['#/last-minute', 'Last minute'], ['#/eventos', 'Eventos'], ['#/a-medida', 'A medida'], ['#/viajes', 'Mi viaje'], ['#/membresia', 'Membresía']];
+  const L = collOnly() ? [['#/', 'Explorar'], ['#/viajes', 'Mi viaje']] : [['#/', 'Explorar'], ['#/planes', 'Planes'], ['#/last-minute', 'Last minute'], ['#/eventos', 'Eventos'], ['#/a-medida', 'A medida'], ['#/asistente', 'Asistente'], ['#/viajes', 'Mi viaje'], ['#/membresia', 'Membresía']];
   if (!prov && !collOnly()) L.push(['#/panel', 'Soy proveedor']);
   // Menú del usuario (desplegable con sus iniciales): su cuenta y los paneles a los que tiene acceso
   const U = [['#/cuenta/inicio', 'Mi cuenta'], ['#/cuenta/reservas', 'Mis reservas'], ['#/cuenta/viajes', 'Mis viajes'], ['#/lo-que-necesites', 'Lo que necesites · V Black']];
@@ -473,6 +483,7 @@ const routes = [
   [/^#\/c\/([\w,-]+)$/, viewCategory],
   [/^#\/s\/([\w-]+)$/, viewService],
   [/^#\/a-medida$/, viewCustom],
+  [/^#\/asistente$/, viewAgent],
   [/^#\/coleccion(?:\/([\w-]+))?$/, viewCollectionInvite],
   [/^#\/last-minute$/, viewLastMinute],
   [/^#\/lm\/([\w-]+)$/, viewOffer],
@@ -646,7 +657,7 @@ async function viewHome() {
   <section class="hero">
     <div><h1>Ibiza, exactamente como la imaginas</h1>
       <p class="mut">Villas privadas, yates, chófer, las mejores mesas de la isla y experiencias que no aparecen en ninguna guía. Un único interlocutor lo reserva todo por ti, con total discreción y precio final confirmado antes de pagar.</p>
-      <div class="row"><button class="btn" id="go-cat" type="button">Descubrir la colección</button><a class="btn ghost" href="#/a-medida">Diseñar mi estancia</a></div><p class="small"><a href="#/lista-espera">Abrimos en febrero: apúntate a la lista de espera →</a></p></div>
+      <div class="row"><button class="btn" id="go-cat" type="button">Descubrir la colección</button><a class="btn ghost" href="#/a-medida">Diseñar mi estancia</a><a class="btn ghost" href="#/asistente">Hablar con el asistente</a></div><p class="small"><a href="#/lista-espera">Abrimos en febrero: apúntate a la lista de espera →</a></p></div>
     <figure class="hero-fig"><img class="hero-img" src="/img/hero.jpg" srcset="/img/hero-900.jpg 900w, /img/hero.jpg 1600w" sizes="(max-width:760px) 100vw, 560px" width="1600" height="900" fetchpriority="high" alt="Villa blanca de estilo ibicenco con lámina de agua y jardín mediterráneo"></figure>
   </section>
   <section id="home-plans"></section>
@@ -896,6 +907,7 @@ async function viewCustom() {
   // 18 dic: con más de una ciudad abierta, el cliente elige la ciudad (las ciudades con reparto por ofertas llegan a sus concierges)
   const cities = await q(sb.from('destinations').select('id,name,country').eq('active', true).order('sort')).catch(() => []);
   app.innerHTML = `<h1>Tu estancia, diseñada a medida</h1><p class="mut" style="max-width:640px">Cuéntanos cómo imaginas tu estancia y diseñaremos una propuesta privada que reúne todos los servicios en un único precio. Nuestro departamento comercial estudia cada solicitud personalmente y te responderá a la mayor brevedad. Al confirmar la reserva, un concierge personal se ocupará de cada detalle.</p>
+  <p class="small"><a href="#/asistente">¿Prefiere contárnoslo conversando? Hable con nuestro asistente de viajes →</a></p>
   <form class="form" id="cf">
     <fieldset><legend>El viaje</legend><div class="grid2">
       ${cities.length > 1 ? `<label>Ciudad<select id="c-dest">${cities.map(d => `<option value="${esc(d.id)}"${d.id === DESTINATION ? ' selected' : ''}>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}</option>`).join('')}</select></label>` : ''}
@@ -928,6 +940,106 @@ async function viewCustom() {
       app.innerHTML = `<h1>Solicitud enviada</h1><p>Tu referencia es <b>${esc(ref)}</b>. Nuestro departamento comercial está estudiando tu solicitud y te responderá a la mayor brevedad. Al confirmar la reserva, un concierge personal se ocupará de cada detalle.</p><p><a class="btn ghost" href="#/">Volver al catálogo</a></p>`;
     } catch (e) { fail(e); b.disabled = false; }
   };
+}
+
+// ===== Asistente de viajes con IA (18 dic 2026) =====
+// Chat con el agente de viajes (función travel-agent). La conversación vive solo en esta pestaña (sessionStorage).
+// Cuando el agente propone un plan, el cliente pide el presupuesto sin compromiso: se crea una solicitud a medida
+// (origen «asistente») y el aviso llega a la oficina y, en las ciudades con reparto por ofertas, a sus concierges.
+const AG = { msgs: null, busy: false };
+const AG_TIPS = ['¿Cuál es la mejor época para viajar a Ibiza?', 'Un fin de semana romántico en Ibiza', 'Ideas para un viaje en familia', 'Qué está de moda este verano'];
+function agLoad() { if (AG.msgs) return; try { AG.msgs = JSON.parse(sessionStorage.getItem('vc_ag') || '[]'); } catch (e) { AG.msgs = []; } if (!Array.isArray(AG.msgs)) AG.msgs = []; }
+function agSave() { try { sessionStorage.setItem('vc_ag', JSON.stringify(AG.msgs.slice(-30))); } catch (e) { /* almacenamiento lleno o desactivado */ } }
+// Markdown mínimo y seguro: se escapa todo y solo se convierten **negrita**, listas con «- » y saltos de línea
+function agMd(t) {
+  return String(t || '').trim().split(/\n{2,}/).map(block => {
+    const lines = block.split('\n'); let html = '', list = [];
+    const flush = () => { if (list.length) { html += `<ul>${list.map(l => `<li>${l}</li>`).join('')}</ul>`; list = []; } };
+    const inl = s => esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    const para = [];
+    for (const l of lines) { if (/^\s*[-•]\s+/.test(l)) { if (para.length) { html += `<p>${para.splice(0).map(inl).join('<br>')}</p>`; } list.push(inl(l.replace(/^\s*[-•]\s+/, ''))); } else { flush(); para.push(l); } }
+    if (para.length) html += `<p>${para.map(inl).join('<br>')}</p>`;
+    flush(); return html;
+  }).join('');
+}
+function agPlan(p, i) {
+  if (!p) return '';
+  const meta = [p.city + (p.country ? ' · ' + p.country : ''), p.dates, p.occasion].filter(Boolean);
+  return `<article class="agplan"><p class="eyebrow">Plan propuesto</p><h3 translate="no">${esc(p.title)}</h3><p class="small mut"><span translate="no">${meta.map(esc).join(' · ')}</span>${p.guests ? ` · <span translate="no">${p.guests}</span> <span>${p.guests === 1 ? 'persona' : 'personas'}</span>` : ''}</p>
+    <ul>${(p.items || []).map(it => `<li><b translate="no">${it.service_id ? `<a href="#/s/${esc(it.service_id)}">${esc(it.title)}</a>` : esc(it.title)}</b>${it.from ? ` <span class="small mut">· <span>desde</span> <span translate="no">${eur(it.from)}</span></span>` : ''}${it.note ? `<br><span class="small" translate="no">${esc(it.note)}</span>` : ''}</li>`).join('')}</ul>
+    ${p.sent ? `<p class="small"><span>Presupuesto pedido. Referencia:</span> <b translate="no">${esc(p.sent)}</b></p>` : `<button class="btn sm" type="button" data-agq="${i}">Pedir presupuesto sin compromiso</button>`}</article>`;
+}
+function agRender() {
+  const el = $('#ag-msgs'); if (!el) return;
+  const welcome = `<div class="cmsg ai"><p>Bienvenido a V Concierge. Soy su asistente de viajes: le recomiendo el mejor momento para viajar, qué hacer y los lugares más deseados, y le preparo un plan a su medida.</p><p>¿A dónde le gustaría ir y en qué fechas?</p></div>`;
+  el.innerHTML = welcome + AG.msgs.map((m, i) => m.role === 'user'
+    ? `<div class="cmsg me" translate="no">${esc(m.content)}</div>`
+    : `<div class="cmsg ai"><div${m.sys ? '' : ' translate="no"'}>${agMd(m.content)}</div>${(m.sources || []).length ? `<p class="small mut agsrc"><span>Fuentes</span> · ${m.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener nofollow" translate="no">${esc(s.title.slice(0, 60))}</a>`).join(' · ')}</p>` : ''}${m.demo ? '<p class="small mut">Modo demostración</p>' : ''}</div>${agPlan(m.plan, i)}`).join('')
+    + (AG.busy ? '<div class="cmsg ai"><p class="mut vc-load" role="status">Preparando su respuesta…</p></div>' : '');
+  $('#ag-tips') && ($('#ag-tips').hidden = AG.msgs.length > 0);
+  el.scrollTop = el.scrollHeight;
+  $$('[data-agq]', el).forEach(b => b.onclick = () => agQuote(Number(b.dataset.agq)));
+}
+async function agSend(text) {
+  text = String(text || '').trim().slice(0, 2000); if (!text || AG.busy) return;
+  AG.msgs.push({ role: 'user', content: text }); AG.busy = true; agSave(); agRender();
+  try {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/travel-agent`, { method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+      body: JSON.stringify({ lang: getLang(), messages: AG.msgs.filter(m => !m.sys).map(m => ({ role: m.role, content: m.content })) }) });
+    const d = await r.json().catch(() => ({}));
+    if (d.error === 'limit') AG.msgs.push({ role: 'assistant', content: d.login ? 'Ha alcanzado el límite de mensajes de hoy para visitantes. Inicie sesión para seguir conversando, o cuéntenos su viaje en «A medida».' : 'Ha alcanzado el límite de mensajes de hoy. Mañana seguimos encantados; mientras tanto, su concierge le atiende en el chat.', sys: true });
+    else if (!r.ok || d.error || !d.text && !d.plan) AG.msgs.push({ role: 'assistant', content: 'No he podido responder en este momento. Inténtelo de nuevo en unos minutos.', sys: true });
+    else AG.msgs.push({ role: 'assistant', content: d.text || '', plan: d.plan || null, sources: d.sources || [], demo: !!d.demo });
+  } catch (e) { console.warn(e); AG.msgs.push({ role: 'assistant', content: 'No he podido responder en este momento. Inténtelo de nuevo en unos minutos.', sys: true }); }
+  // Los avisos del sistema no se envían al agente en el siguiente turno
+  AG.busy = false; AG.msgs = AG.msgs.filter((m, i, a) => !(m.sys && i < a.length - 1)); agSave(); agRender(); $('#ag-t')?.focus();
+}
+function agQuote(i) {
+  const m = AG.msgs[i], p = m?.plan; if (!p) return;
+  const old = $('#agq'); old?.remove();
+  const f = document.createElement('form'); f.id = 'agq'; f.className = 'box agq';
+  f.innerHTML = `<h3>Pedir presupuesto sin compromiso</h3><p class="small mut">Su concierge le enviará un presupuesto cerrado a la mayor brevedad. Sin compromiso: usted decide después.</p>
+    <div class="grid2"><label>Nombre<input id="aq-n" required maxlength="120" value="${esc(S.profile?.full_name)}"></label><label>Email<input id="aq-m" type="email" required value="${esc(S.user?.email)}"></label>
+    <label>Teléfono o WhatsApp<input id="aq-t" type="tel" maxlength="40" value="${esc(S.profile?.phone)}"></label></div>
+    <label>Algo más que deba saber su concierge<textarea id="aq-x" maxlength="2000" rows="2"></textarea></label>
+    <label class="chk"><input type="checkbox" id="aq-ok" required>Acepto que V Concierge use estos datos para preparar mi presupuesto.</label>
+    <div class="row"><button class="btn" id="aq-go">Enviar</button><button class="btn ghost" type="button" id="aq-c">Cancelar</button></div>`;
+  $('#ag-msgs').after(f); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#aq-n').focus();
+  $('#aq-c').onclick = () => f.remove();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = id => $('#' + id).value.trim(), b = $('#aq-go'); b.disabled = true;
+    const dests = await q(sb.from('destinations').select('id,name').eq('active', true)).catch(() => []);
+    const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const dest = dests.find(d => norm(d.name) === norm(p.city) || norm(p.city).includes(norm(d.name)));
+    const conv = AG.msgs.slice(0, i + 1).filter(x => !x.sys).slice(-10).map(x => `${x.role === 'user' ? 'Cliente' : 'Asistente'}: ${x.content}`).join('\n\n').slice(-6000);
+    const summary = [`Plan del asistente: ${p.title}`, `Ciudad: ${p.city}${p.country ? ' · ' + p.country : ''}`, p.dates ? `Fechas: ${p.dates}` : '', p.guests ? `Personas: ${p.guests}` : '', p.occasion ? `Ocasión: ${p.occasion}` : '',
+      'Servicios:', ...(p.items || []).map(it => `- ${it.title}${it.from ? ` (desde ${eur(it.from)})` : ''}${it.service_id ? '' : ' · fuera del catálogo'}`), '', p.summary, v('aq-x') ? `\nNota del cliente: ${v('aq-x')}` : ''].filter(x => x !== '').join('\n').slice(0, 6000);
+    const ref = newRef();
+    try {
+      await q(sb.from('requests').insert({ ref, kind: 'custom', destination_id: dest?.id || null, name: v('aq-n'), email: v('aq-m'), phone: v('aq-t') || null, lang: getLang(), summary, source: 'asistente',
+        payload: { asistente: true, plan: { city: p.city, country: p.country, title: p.title, dates: p.dates, guests: p.guests, occasion: p.occasion, items: p.items }, conversacion: conv } }));
+      p.sent = ref; agSave(); f.remove(); agRender();
+      AG.msgs.push({ role: 'assistant', content: 'Gracias. Su solicitud ya está en manos de su concierge, que le enviará un presupuesto cerrado y sin compromiso a la mayor brevedad. Si lo desea, seguimos afinando el plan.', sys: true }); agSave(); agRender();
+    } catch (e) { fail(e); b.disabled = false; }
+  };
+}
+function viewAgent() {
+  agLoad();
+  app.innerHTML = `<section class="agent"><p class="eyebrow">Asistente de viajes</p><h1>Su viaje, conversando</h1>
+    <p class="mut" style="max-width:680px">Cuéntenos a dónde quiere ir y cómo lo imagina. Le recomendamos el mejor momento, los planes de nuestra colección y las alternativas más exclusivas; cuando el plan le guste, su concierge le envía un presupuesto cerrado y sin compromiso.</p>
+    <div class="agbox"><div class="cmsgs" id="ag-msgs" aria-live="polite"></div>
+    <div class="agtips" id="ag-tips">${AG_TIPS.map(t => `<button type="button" class="chip" data-tip>${esc(t)}</button>`).join('')}</div>
+    <form id="ag-f"><label><span class="sr">Su mensaje</span><textarea id="ag-t" rows="2" maxlength="2000" placeholder="Escriba aquí: destino, fechas, con quién viaja…" required></textarea></label><button class="btn">Enviar</button></form></div>
+    <p class="small mut">Las respuestas las genera una inteligencia artificial con información actualizada a diario; los precios y la disponibilidad los confirma su concierge en el presupuesto. <button type="button" class="linkb" id="ag-new">Empezar de nuevo</button></p></section>`;
+  agRender();
+  $$('[data-tip]').forEach(b => b.onclick = () => agSend(b.textContent));
+  $('#ag-t').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ag-f').requestSubmit(); } });
+  $('#ag-f').onsubmit = ev => { ev.preventDefault(); const t = $('#ag-t'); const v = t.value; t.value = ''; agSend(v); };
+  $('#ag-new').onclick = () => { AG.msgs = []; agSave(); $('#agq')?.remove(); agRender(); $('#ag-t').focus(); };
+  $('#ag-t').focus();
 }
 
 // ===== Acceso =====
