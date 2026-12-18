@@ -422,7 +422,7 @@ function buildFoot() {
   const f = document.createElement('div'); f.className = 'ft';
   f.innerHTML = `<div class="ft-top"><div class="ft-brand"><img src="/img/logo-horizontal.svg" alt="V Concierge" width="171" height="40" translate="no"><p>Toda Ibiza, a un mensaje.</p></div>
     <div class="ft-cta">${wa ? `<a class="chip" href="${wa}" target="_blank" rel="noopener">${ico('<path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20Z"/><path d="M9 9.5c.3 1.8 1.7 3.6 3.6 4.4l1.2-1.1 2 .9c-.2 1.1-1 1.8-2.1 1.8A6.6 6.6 0 0 1 7.3 9c0-1.1.7-1.9 1.8-2.1l.9 2Z"/>')}<span>WhatsApp</span> <bdi dir="ltr" translate="no">${esc(CONTACT.whatsapp)}</bdi></a>` : ''}${CONTACT.email ? `<a class="chip" href="mailto:${esc(CONTACT.email)}">${ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>')}<span translate="no">${esc(CONTACT.email)}</span></a>` : ''}</div></div>
-    <nav class="ft-cols" aria-label="V Concierge"><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="#/concierges">Trabaja como concierge</a><a href="/en/business/" translate="no">V Concierge for business</a></nav>`;
+    <nav class="ft-cols" aria-label="V Concierge"><a href="#/membresia">Membresía</a><a href="#/a-medida">A medida</a><a href="#/panel">Soy proveedor</a><a href="#/concierges">Trabaja como concierge</a><a href="#/empleo">Trabaja con nosotros</a><a href="/en/business/" translate="no">V Concierge for business</a></nav>`;
   [...w.childNodes].forEach(n => { if (n !== seo) n.remove(); });
   w.prepend(f);
   const c = document.createElement('p'); c.className = 'ft-copy'; c.innerHTML = `<bdi dir="ltr">© ${new Date().getFullYear()} <span translate="no">V Concierge</span> · Ibiza</bdi><a href="/condiciones/">Condiciones de reserva</a><a href="/privacidad/">Privacidad</a><a href="#/canal-etico">Canal ético</a><a href="#/verificar">Verificar un documento firmado</a><a href="/eliminar-cuenta/">Eliminar mi cuenta</a>`; w.appendChild(c);
@@ -497,6 +497,7 @@ const routes = [
   [/^#\/admin(?:\/([\w-]+))?$/, viewAdmin],
   [/^#\/empresa(?:\/([\w-]+))?$/, viewCompany],
   [/^#\/concierges$/, viewConciergeJoin],
+  [/^#\/empleo(?:\/retirar\/([0-9a-f-]{36}))?$/, viewJobs],
   [/^#\/concierge(?:\/([\w-]+))?$/, viewConciergePortal],
   [/^#\/eventos$/, viewEvents],
   [/^#\/ev\/([\w-]+)$/, viewEvent],
@@ -2357,12 +2358,13 @@ async function viewAdmin(tab, seq) {
   if (hasAdminRole() && !isAdmin()) { app.innerHTML = '<h1>Activa la verificación en dos pasos</h1><p class="mut" style="max-width:640px">Por seguridad, el panel de Plataforma solo funciona con la verificación en dos pasos activada. Actívala en un minuto con una app de autenticación en tu móvil.</p><p><a class="btn" href="#/cuenta/seguridad">Activar ahora</a></p>'; return; }
   if (!isAdmin()) { app.innerHTML = '<h1>Acceso restringido</h1><p class="mut">Esta zona es solo para el equipo de V Concierge.</p>'; return; }
   tab = tab || 'resumen';
-  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
+  const T = [['resumen', 'Resumen'], ['cifras', 'Cifras'], ['visitas', 'Visitas'], ['solicitudes', 'Solicitudes'], ['lista-espera', 'Lista de espera'], ['chat', 'Chat'], ['reservas', 'Reservas'], ['proveedores', 'Proveedores'], ['revision', 'Servicios en revisión'], ['membresias', 'Membresías'], ['concierges', 'Concierges'], ['empresas', 'Empresas clientes'], ['codigos', 'Códigos promocionales'], ['conversaciones', 'Conversaciones'], ['liquidaciones', 'Liquidaciones'], ['facturacion', 'Facturación'], ['viajeros', 'Registro de viajeros'], ['eventos', 'Eventos y entradas'], ['opiniones', 'Opiniones'], ['last-minute', 'Last minute'], ['soporte', 'Soporte'], ['mensajes', 'Mensajes por ciudad'], ['comercial', 'Departamento comercial'], ['personas', 'Personas (RRHH)'], ['empleo', 'Trabaja con nosotros'], ...(S.roles.includes('owner') ? [['actividad', 'Registro de actividad']] : [])];
   if (tab === 'comercial') { location.hash = '#/comercial'; return; }
   if (tab === 'personas') { location.hash = '#/empleado/personas'; return; }
   const head = `<h1>Plataforma</h1><nav class="tabs" aria-label="Plataforma">${T.map(([k, t]) => `<a href="#/admin/${k}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   if (tab === 'actividad') { if (!S.roles.includes('owner')) { app.innerHTML = head + '<p class="note">El registro de actividad de la plataforma solo lo puede ver el propietario de V Concierge.</p>'; return; } app.innerHTML = head + '<div id="actb"><p class="mut vc-load" role="status">Cargando…</p></div>'; return activityView($('#actb'), { platform: true }, seq); }
   if (tab === 'chat') return adminChat(head, seq);
+  if (tab === 'empleo') return adminJobs(head, seq);
   if (tab === 'lista-espera') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return adminWaitlist(head, seq); }
   if (tab === 'visitas') { app.innerHTML = head + '<p class="mut vc-load" role="status">Cargando…</p>'; return visitsView(head, seq, null); }
   if (tab === 'resumen') {
@@ -3909,6 +3911,150 @@ async function viewAccount(sec, seq) {
       try { await sendInternal('borrado_cuenta', 'Solicitud de borrado de cuenta', `El cliente ${S.user.email} pide borrar su cuenta y sus datos.`); toast('Solicitud enviada. Te confirmamos el borrado por email.'); b.disabled = true; } catch (er) { fail(er); }
     };
   }
+}
+
+// ===== Trabaja con nosotros (18 dic 2026): ofertas, candidaturas con CV y plantillas de respuesta (RGPD) =====
+const JST = { received: 'Recibida', reviewing: 'En revisión', interview: 'Entrevista', rejected: 'No seleccionada', hired: 'Seleccionada', withdrawn: 'Retirada' };
+const JAREAS = ['Concierge y atención al cliente', 'Comercial', 'Operaciones', 'Marketing y redes', 'Tecnología', 'Administración', 'Otra'];
+async function viewJobs(token, seq) {
+  if (token) {
+    app.innerHTML = '<p class="mut vc-load" role="status">Cargando…</p>';
+    const ok = await q(sb.rpc('job_withdraw', { p_token: token })).catch(() => false);
+    if (seq !== renderSeq) return;
+    app.innerHTML = ok ? '<h1>Candidatura retirada</h1><p class="mut" style="max-width:640px">Hemos retirado tu candidatura y borrado tus datos y tu CV. Gracias por tu interés en V Concierge.</p><p><a class="btn ghost" href="#/empleo">Ver ofertas</a></p>'
+      : '<h1>Enlace no válido</h1><p class="mut" style="max-width:640px">Esta candidatura ya no existe o ya se retiró. Si necesitas algo, escríbenos a <a href="mailto:info@vconcierge.es">info@vconcierge.es</a>.</p>';
+    return;
+  }
+  const ops = await q(sb.from('job_openings').select('*').eq('active', true).order('created_at', { ascending: false })).catch(() => []);
+  if (seq !== renderSeq) return;
+  const card = o => `<div class="box" style="margin-bottom:14px"><h3 style="margin:0 0 6px" translate="no">${esc(o.title)}</h3>
+    <p class="mut small" style="margin:0 0 8px">${[o.area, o.location, o.contract].filter(Boolean).map(x => `<span translate="no">${esc(x)}</span>`).join(' · ')}</p>
+    ${o.description ? `<p style="white-space:pre-line" translate="no">${esc(o.description)}</p>` : ''}${o.requirements ? `<p class="small" style="white-space:pre-line"><b>Buscamos:</b> <span translate="no">${esc(o.requirements)}</span></p>` : ''}
+    <p><button class="btn sm" data-job="${esc(o.id)}">Presentarme a esta oferta</button></p></div>`;
+  app.innerHTML = `<h1>Trabaja con nosotros</h1>
+    <p class="mut" style="max-width:700px">Buscamos personas que disfruten haciendo fácil lo difícil: concierges, comerciales y perfiles de operaciones con trato exquisito e idiomas. Si no ves tu puesto, envíanos tu candidatura espontánea.</p>
+    <div class="kpis" style="margin:18px 0"><div class="kpi"><b>1</b>Envías tu CV en un minuto, sin crear cuenta</div><div class="kpi"><b>2</b>Te confirmamos por email que lo hemos recibido</div><div class="kpi"><b>3</b>Lo revisamos en 15 días y te contamos el resultado</div></div>
+    <h2>Ofertas abiertas</h2>${ops.length ? ops.map(card).join('') : '<p class="mut">Ahora mismo no hay ofertas abiertas. Puedes enviarnos tu candidatura espontánea.</p>'}
+    <h2 id="job-form-h">Envía tu candidatura</h2>
+    <form class="form" id="jb-f" style="max-width:760px">
+      <label>Puesto<select id="jb-op"><option value="">Candidatura espontánea</option>${ops.map(o => `<option value="${esc(o.id)}" translate="no">${esc(o.title)}</option>`).join('')}</select></label>
+      <label id="jb-area-l">Área que te interesa<select id="jb-area">${JAREAS.map(a => `<option>${esc(a)}</option>`).join('')}</select></label>
+      <div class="grid2"><label>Nombre y apellidos<input id="jb-name" required maxlength="120" autocomplete="name"></label>
+      <label>Email<input id="jb-mail" type="email" required maxlength="160" autocomplete="email"></label>
+      <label>Teléfono<input id="jb-tel" maxlength="40" autocomplete="tel"></label>
+      <label>Ciudad donde vives<input id="jb-city" maxlength="80"></label>
+      <label>Idiomas<input id="jb-lang" maxlength="120" placeholder="Español, inglés…"></label>
+      <label>LinkedIn <span class="mut small">(opcional)</span><input id="jb-in" type="url" maxlength="300" placeholder="https://"></label></div>
+      <label>Cuéntanos por qué quieres trabajar con nosotros <span class="mut small">(opcional)</span><textarea id="jb-msg" maxlength="3000"></textarea></label>
+      <label>Tu CV <span class="mut small">(PDF o Word, 5 MB como máximo)</span><input type="file" id="jb-cv" required accept="application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      <p class="note small">No hace falta que incluyas foto, fecha de nacimiento, estado civil ni datos de salud: no los necesitamos para valorar tu candidatura. En V Concierge seleccionamos sin discriminación por origen, sexo, edad, orientación sexual, religión, discapacidad o cualquier otra circunstancia personal.</p>
+      <details class="box small"><summary style="cursor:pointer"><b>Información sobre protección de datos</b></summary>
+        <p><b>Responsable.</b> <span>V Concierge</span> · <a href="mailto:info@vconcierge.es">info@vconcierge.es</a></p>
+        <p><b>Finalidad.</b> <span>Gestionar tu candidatura y, si lo aceptas, tenerte en cuenta para futuras vacantes.</span></p>
+        <p><b>Base legal.</b> <span>Tu consentimiento, que puedes retirar cuando quieras.</span></p>
+        <p><b>Conservación.</b> <span>Hasta terminar el proceso, con un máximo de 6 meses; 12 meses si aceptas futuras vacantes.</span></p>
+        <p><b>Destinatarios.</b> <span>No cedemos tus datos. Los tratan nuestros proveedores de alojamiento y de email, con contrato de encargado del tratamiento.</span></p>
+        <p><b>Derechos.</b> <span>Acceso, rectificación, supresión, oposición, limitación y portabilidad: escríbenos o retira la candidatura con el enlace del email que te enviaremos. Puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</span></p>
+        <p><a href="/privacidad/">Política de privacidad</a></p></details>
+      <label class="chk"><input type="checkbox" id="jb-ok" required><span>He leído la información sobre protección de datos y acepto que V Concierge trate mis datos para este proceso de selección.</span></label>
+      <label class="chk"><input type="checkbox" id="jb-fut"><span>Acepto que guardéis mi CV durante 12 meses para tenerme en cuenta en futuras vacantes (opcional).</span></label>
+      <p><button class="btn" type="submit">Enviar candidatura</button></p></form>`;
+  const tog = () => { $('#jb-area-l').style.display = $('#jb-op').value ? 'none' : ''; };
+  $('#jb-op').onchange = tog; tog();
+  $$('[data-job]').forEach(b => b.onclick = () => { $('#jb-op').value = b.dataset.job; tog(); $('#job-form-h').scrollIntoView({ behavior: 'smooth' }); });
+  $('#jb-f').onsubmit = async e => {
+    e.preventDefault(); const btn = $('#jb-f button[type=submit]'); btn.disabled = true;
+    try {
+      const f = $('#jb-cv').files[0];
+      if (!f) throw new Error('Adjunta tu CV');
+      if (f.size > 5 * 1024 * 1024) throw new Error('El CV puede ocupar 5 MB como máximo');
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (!['pdf', 'doc', 'docx'].includes(ext)) throw new Error('El CV tiene que ser PDF o Word');
+      const path = `nuevos/${crypto.randomUUID()}.${ext}`;
+      const ct = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[ext];
+      const { error } = await sb.storage.from('cv').upload(path, f, { contentType: ct, upsert: false }); if (error) throw error;
+      const v = id => $('#' + id).value.trim();
+      const consent = 'Acepto que V Concierge trate mis datos para este proceso de selección.' + ($('#jb-fut').checked ? ' Acepto que guarden mi CV 12 meses para futuras vacantes.' : '');
+      const r = await q(sb.rpc('job_apply', { p: { opening_id: v('jb-op') || null, area: v('jb-op') ? null : v('jb-area'), full_name: v('jb-name'), email: v('jb-mail'), phone: v('jb-tel'), city: v('jb-city'),
+        languages: v('jb-lang'), linkedin: v('jb-in'), message: v('jb-msg'), cv_path: path, lang: getLang() === 'es' ? 'es' : 'en',
+        consent_process: $('#jb-ok').checked, consent_future: $('#jb-fut').checked, consent_text: consent } }));
+      app.innerHTML = `<h1>¡Candidatura enviada!</h1><p style="max-width:640px"><span>Referencia</span> <b translate="no">${esc(r.ref)}</b>.</p>
+        <p class="mut" style="max-width:640px">Te hemos enviado un email de confirmación con los siguientes pasos y un enlace para retirar tu candidatura cuando quieras. Si no lo ves en unos minutos, revisa la carpeta de correo no deseado.</p>
+        <p><a class="btn ghost" href="#/">Volver al inicio</a></p>`;
+      window.scrollTo(0, 0);
+    } catch (er) { fail(er); btn.disabled = false; }
+  };
+}
+
+async function adminJobs(head, seq, sub) {
+  sub = ['candidaturas', 'ofertas', 'plantillas'].includes(sub) ? sub : 'candidaturas';
+  const nav = `<nav class="tabs" aria-label="Trabaja con nosotros" style="margin-top:4px">${[['candidaturas', 'Candidaturas'], ['ofertas', 'Ofertas'], ['plantillas', 'Plantillas de respuesta']].map(([k, t]) => `<a href="#/admin/empleo" data-js="${k}"${k === sub ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+    <p class="mut small">Página pública: <a href="#/empleo">vconcierge.es/#/empleo</a>. Cada candidatura recibe un email automático con los pasos y un enlace para retirarla. Los datos se borran solos: 6 meses sin consentimiento para futuras vacantes, 12 meses con él, y en un mes si se envía «No seleccionado» a quien no dio ese consentimiento.</p>`;
+  app.innerHTML = head + nav + '<div id="jbx"><p class="mut vc-load" role="status">Cargando…</p></div>';
+  $$('[data-js]').forEach(a => a.onclick = ev => { ev.preventDefault(); adminJobs(head, seq, a.dataset.js); });
+  const box = $('#jbx');
+  if (sub === 'ofertas') {
+    const ops = await q(sb.from('job_openings').select('*').order('created_at', { ascending: false }));
+    if (seq !== renderSeq) return;
+    const form = (o = {}) => `<form class="form box" data-op="${esc(o.id || '')}" style="max-width:none;margin-bottom:14px">
+      <div class="grid2"><label>Puesto<input name="title" required maxlength="120" value="${esc(o.title || '')}"></label><label>Área<input name="area" maxlength="80" value="${esc(o.area || '')}"></label>
+      <label>Lugar<input name="location" maxlength="80" value="${esc(o.location || 'Ibiza')}"></label><label>Contrato y jornada<input name="contract" maxlength="120" value="${esc(o.contract || '')}" placeholder="Fijo discontinuo, jornada completa…"></label></div>
+      <label>Descripción<textarea name="description" maxlength="4000">${esc(o.description || '')}</textarea></label>
+      <label>Qué buscamos<textarea name="requirements" maxlength="3000">${esc(o.requirements || '')}</textarea></label>
+      <p class="mut small">Describe el puesto y los requisitos sin mencionar edad, sexo, aspecto físico ni otras condiciones personales que no tengan que ver con el trabajo.</p>
+      <div class="row"><label class="chk"><input type="checkbox" name="active"${o.id ? (o.active ? ' checked' : '') : ' checked'}>Publicada</label><button class="btn sm">${o.id ? 'Guardar' : 'Crear oferta'}</button>${o.id ? `<button type="button" class="btn ghost sm" data-del="${esc(o.id)}">Borrar</button>` : ''}</div></form>`;
+    box.innerHTML = `<h2>Nueva oferta</h2>${form()}<h2>Ofertas</h2>${ops.map(form).join('') || '<p class="mut">Aún no hay ofertas.</p>'}`;
+    $$('[data-op]').forEach(f => f.onsubmit = async ev => {
+      ev.preventDefault(); const d = new FormData(f);
+      const row = { title: d.get('title'), area: d.get('area') || null, location: d.get('location') || null, contract: d.get('contract') || null, description: d.get('description') || null, requirements: d.get('requirements') || null, active: !!d.get('active'), updated_at: new Date().toISOString() };
+      try { if (f.dataset.op) await q(sb.from('job_openings').update(row).eq('id', f.dataset.op)); else await q(sb.from('job_openings').insert(row)); toast('Oferta guardada'); adminJobs(head, seq, 'ofertas'); } catch (er) { fail(er); }
+    });
+    $$('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('¿Borrar esta oferta? Las candidaturas se conservan como espontáneas.')) return; try { await q(sb.from('job_openings').delete().eq('id', b.dataset.del)); adminJobs(head, seq, 'ofertas'); } catch (er) { fail(er); } });
+    return;
+  }
+  if (sub === 'plantillas') {
+    const tp = await q(sb.from('job_templates').select('*').order('sort'));
+    if (seq !== renderSeq) return;
+    box.innerHTML = `<p class="mut small">Puedes usar: {nombre} (nombre de pila), {puesto}, {ref}, {retirar} (enlace para retirar la candidatura), {futuros} y {futuros_rechazo} (frases sobre cuánto tiempo guardamos el CV, según lo que aceptó). La versión en inglés se envía a quien no usa la web en español.</p>` +
+      tp.map(t => `<form class="form box" data-tp="${esc(t.key)}" style="max-width:none;margin-bottom:14px"><h3 style="margin:0 0 8px">${esc(t.name)}${t.auto ? ' <span class="mut small">· se envía sola</span>' : ''}</h3>
+        <div class="grid2"><label>Asunto (español)<input name="subject_es" required value="${esc(t.subject_es)}"></label><label>Asunto (inglés)<input name="subject_en" required value="${esc(t.subject_en)}"></label>
+        <label>Texto (español)<textarea name="body_es" rows="10" required>${esc(t.body_es)}</textarea></label><label>Texto (inglés)<textarea name="body_en" rows="10" required>${esc(t.body_en)}</textarea></label></div>
+        <p><button class="btn sm">Guardar plantilla</button></p></form>`).join('');
+    $$('[data-tp]').forEach(f => f.onsubmit = async ev => {
+      ev.preventDefault(); const d = new FormData(f);
+      if (!/\{retirar\}/.test(d.get('body_es')) && f.dataset.tp === 'received') { toast('La plantilla automática debe incluir {retirar}: es el enlace para que el candidato retire sus datos'); return; }
+      try { await q(sb.from('job_templates').update({ subject_es: d.get('subject_es'), subject_en: d.get('subject_en'), body_es: d.get('body_es'), body_en: d.get('body_en'), updated_at: new Date().toISOString() }).eq('key', f.dataset.tp)); toast('Plantilla guardada'); } catch (er) { fail(er); }
+    });
+    return;
+  }
+  const [apps, ops, tp, mails] = await Promise.all([q(sb.from('job_applications').select('*').order('created_at', { ascending: false }).limit(500)), q(sb.from('job_openings').select('id,title')),
+    q(sb.from('job_templates').select('key,name,auto').order('sort')), q(sb.from('job_mail_queue').select('application_id,template_key,to_office,notified_at,error,created_at').order('created_at', { ascending: false }).limit(2000))]);
+  if (seq !== renderSeq) return;
+  const tName = k => tp.find(t => t.key === k)?.name || (k === 'office' ? 'Aviso a la oficina' : k);
+  const pos = a => ops.find(o => o.id === a.opening_id)?.title || (a.area ? `Espontánea · ${a.area}` : 'Espontánea');
+  box.innerHTML = `<div class="kpis"><div class="kpi"><b>${apps.filter(a => a.status === 'received').length}</b>sin revisar</div><div class="kpi"><b>${apps.filter(a => a.status === 'interview').length}</b>en entrevista</div><div class="kpi"><b>${apps.length}</b>candidaturas guardadas</div></div>
+    <div class="row" style="margin:10px 0"><label>Estado<select id="jb-fs"><option value="">Todos</option>${Object.entries(JST).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><label>Buscar<input id="jb-fq" placeholder="Nombre, email, puesto, ciudad"></label></div>
+    <div id="jb-list">${apps.map(a => `<details class="box" style="margin-bottom:10px" data-app="${esc(a.id)}" data-st="${esc(a.status)}" data-txt="${esc([a.full_name, a.email, pos(a), a.city, a.ref].join(' ').toLowerCase())}">
+      <summary class="row" style="cursor:pointer"><b>${esc(a.full_name)}</b> <span class="mut small">${esc(pos(a))} · ${esc(fdate(a.created_at))} · ${esc(a.ref)}</span><span style="margin-inline-start:auto">${st(a.status, JST)}</span></summary>
+      <p class="small"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a>${a.phone ? ' · ' + esc(a.phone) : ''}${a.city ? ' · ' + esc(a.city) : ''}${a.languages ? ' · ' + esc(a.languages) : ''}${a.linkedin ? ` · <a href="${esc(a.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : ''}</p>
+      ${a.message ? `<p style="white-space:pre-line">${esc(a.message)}</p>` : ''}
+      <p class="mut small">Consentimiento: ${a.consent_future ? 'proceso y futuras vacantes (12 meses)' : 'solo este proceso'} · Se borra el ${esc(fdate(a.delete_after))}</p>
+      <p class="row"><button class="btn ghost sm" data-cv="${esc(a.cv_path)}">Ver CV</button>${tp.filter(t => !t.auto).map(t => `<button class="btn sm" data-send="${esc(a.id)}" data-k="${esc(t.key)}">Enviar: ${esc(t.name)}</button>`).join('')}<button class="btn bad sm" data-rm="${esc(a.id)}" data-cvp="${esc(a.cv_path)}">Borrar ya</button></p>
+      <form class="grid2" data-jn="${esc(a.id)}"><label>Estado<select name="status">${Object.entries(JST).filter(([k]) => k !== 'withdrawn').map(([k, t]) => `<option value="${k}"${k === a.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Notas internas <span class="mut small">(solo hechos sobre el puesto: nada de opiniones personales)</span><textarea name="notes" maxlength="3000">${esc(a.notes || '')}</textarea></label><div><button class="btn sm">Guardar</button></div></form>
+      <p class="mut small">Emails: ${mails.filter(m => m.application_id === a.id).map(m => `${esc(tName(m.template_key))} (${m.error ? 'error' : m.notified_at ? 'enviado ' + esc(fdt(m.notified_at)) : 'pendiente'})`).join(' · ') || '—'}</p></details>`).join('') || '<p class="mut">Aún no hay candidaturas.</p>'}</div>`;
+  const filt = () => { const s = $('#jb-fs').value, t = $('#jb-fq').value.trim().toLowerCase(); $$('[data-app]').forEach(d => { d.style.display = (!s || d.dataset.st === s) && (!t || d.dataset.txt.includes(t)) ? '' : 'none'; }); };
+  $('#jb-fs').onchange = filt; $('#jb-fq').oninput = filt;
+  $$('[data-cv]').forEach(b => b.onclick = async () => { try { const { data, error } = await sb.storage.from('cv').createSignedUrl(b.dataset.cv, 300); if (error) throw error; window.open(data.signedUrl, '_blank', 'noopener'); } catch (er) { fail(er); } });
+  $$('[data-send]').forEach(b => b.onclick = async () => {
+    if (!confirm(`¿Enviar «${tName(b.dataset.k)}» al candidato?`)) return; b.disabled = true;
+    try { await q(sb.rpc('job_send_template', { p_app: b.dataset.send, p_key: b.dataset.k })); toast('Email enviado'); adminJobs(head, seq, 'candidaturas'); } catch (er) { fail(er); b.disabled = false; }
+  });
+  $$('[data-jn]').forEach(f => f.onsubmit = async ev => { ev.preventDefault(); const d = new FormData(f); try { await q(sb.from('job_applications').update({ status: d.get('status'), notes: d.get('notes') || null, updated_at: new Date().toISOString() }).eq('id', f.dataset.jn)); toast('Guardado'); } catch (er) { fail(er); } });
+  $$('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Borrar ya esta candidatura y su CV? No se puede deshacer.')) return;
+    try { await sb.storage.from('cv').remove([b.dataset.cvp]); await q(sb.from('job_applications').delete().eq('id', b.dataset.rm)); toast('Candidatura borrada'); adminJobs(head, seq, 'candidaturas'); } catch (er) { fail(er); }
+  });
 }
 
 // ===== Concierges externos (18 dic 2026): alta abierta con revisión, ofertas por ciudad =====
