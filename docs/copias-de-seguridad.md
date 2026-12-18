@@ -59,7 +59,7 @@ Una copia que nunca se ha restaurado no es una copia. Con un proyecto Supabase *
 bash scripts/restaurar-copia.sh copia.tar.gz.age clave-copias-vconcierge.txt "postgresql://...proyecto-de-pruebas..."
 ```
 
-El script se niega a restaurar sobre producción. Anotar fecha y resultado en el registro de actividad.
+El script se niega a restaurar sobre producción. Al terminar deja los archivos (fotos y documentos) en una carpeta «archivos-restaurados-…» sin cifrar: súbelos al proyecto de pruebas y bórrala. Anotar fecha y resultado en el registro de actividad.
 
 ## Archivos
 

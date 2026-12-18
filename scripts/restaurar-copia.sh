@@ -13,4 +13,10 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
      --file "$DIR/roles.sql" --file "$DIR/esquema.sql" \
      --command 'SET session_replication_role = replica' \
      --file "$DIR/datos.sql" --dbname "$DESTINO"
-echo "Base restaurada. Archivos subidos en: $DIR/archivos (súbelos a los mismos buckets del proyecto nuevo con rclone o el panel)."
+# Los archivos (fotos, contratos, documentos) se guardan fuera de la carpeta temporal,
+# porque esta se borra al terminar. Contienen datos personales SIN cifrar: bórralos después.
+SALIDA="$PWD/archivos-restaurados-$(date +%Y%m%d-%H%M%S)"
+mv "$DIR/archivos" "$SALIDA"
+echo "Base restaurada."
+echo "Archivos de la copia en: $SALIDA"
+echo "Súbelos a los buckets del mismo nombre del proyecto nuevo (panel de Supabase o rclone) y después borra esa carpeta: no está cifrada."
