@@ -218,7 +218,7 @@ const SST = { draft: 'Borrador', pending_review: 'En revisión', published: 'Pub
 const OST = { pending: 'Pendiente', active: 'Activa', suspended: 'Suspendida' };
 // Peticiones V Black: marca y, si son urgentes y siguen abiertas, las primeras de la lista
 // Prioridad de atención (14 dic 2026): 1.º V Black, 2.º V Privé y V Corporate, 3.º V Select, 4.º sin suscripción
-const TIER_TAG = { black: '<span class="feat">V Black</span>', prive: '<span class="st paid">V Privé</span>', corp: '<span class="st paid">V Corporate</span>', select: '<span class="st">V Select</span>' };
+const TIER_TAG = { beyond: '<span class="feat">V Beyond</span>', black: '<span class="feat">V Black</span>', prive: '<span class="st paid">V Privé</span>', corp: '<span class="st paid">V Corporate</span>', select: '<span class="st">V Select</span>' };
 async function loadTiers(ids) {
   const u = [...new Set(ids.filter(Boolean))]; if (!u.length) return {};
   try { return Object.fromEntries((await q(sb.rpc('client_tiers', { p_ids: u }))).map(x => [x.user_id, x])); } catch (e) { return {}; }
@@ -1396,7 +1396,7 @@ async function viewTrip(id, seq) {
     ${cart && t.hold_status === 'held' ? `<p class="note"><span>Importe retenido en tu tarjeta, sin cobrar:</span> <b>${eur(t.hold_total)}</b>. <span>Se cobra solo lo que confirme cada proveedor; lo que no confirme se libera.</span></p>` : ''}
     ${cart && t.hold_status === 'failed' && t.status !== 'paid' ? '<p class="note">Lo que espera la confirmación del proveedor no se ha retenido en tu tarjeta: te avisaremos cuando confirme para que lo pagues.</p>' : ''}
     ${cart && t.status === 'pending' && t.hold_status !== 'held' && t.hold_status !== 'failed' ? '<p class="note">Estamos esperando que los proveedores confirmen la disponibilidad. Si alguno no puede, se quita del total.</p>' : ''}
-    <div class="box">${cart ? bks.map(b => `<div class="tot"><span><a href="#/r/${esc(b.id)}">${esc(tl(svcs.find(x => x.id === b.service_id)))}</a> · ${esc(fdt(b.starts_at))} ${st(b.status, BST)}</span><span>${['cancelled', 'refunded'].includes(b.status) ? '—' : eur(Number(b.total) - Number(b.credit_used || 0))}${b.cart_hold && ['requested', 'awaiting_payment'].includes(b.status) ? ' <span class="mut small">retenido</span>' : ''}</span></div>`).join('') : propLines(items.map(i => ({ ...i, booking_id: i.booking_id })), t.fee, adm)}<div class="tot"><span>${cart ? 'A pagar ahora' : 'Total del viaje'}</span><b>${eur(t.total)}</b></div>
+    <div class="box">${cart ? bks.map(b => `<div class="tot"><span><a href="#/r/${esc(b.id)}">${esc(tl(svcs.find(x => x.id === b.service_id)))}</a> · ${esc(fdt(b.starts_at))} ${st(b.status, BST)}</span><span>${['cancelled', 'refunded'].includes(b.status) ? '—' : eur(Number(b.total) - Number(b.credit_used || 0))}${b.cart_hold && ['requested', 'awaiting_payment'].includes(b.status) ? ' <span class="mut small">retenido</span>' : ''}</span></div>`).join('') : propLines(items.map(i => ({ ...i, booking_id: i.booking_id })), t.fee, adm)}<div class="tot"><span>${cart ? 'A pagar ahora' : 'Total del viaje'}</span><b>${eur(t.total)}</b></div>${vatBreak(bks)}
       ${cart && Number(t.hold_total) > 0 && t.hold_status === 'none' ? `<div class="tot"><span>Se retiene en tu tarjeta hasta que confirme el proveedor</span><b>${eur(t.hold_total)}</b></div>` : ''}
       ${t.status === 'awaiting_payment' && mine ? `<p class="mut small">${cart ? 'Un solo pago para todo el carrito.' : 'Un solo pago para todo el viaje.'}</p>${PAYSAFE}<button class="btn" id="tp-pay"><span>${cart ? (Number(t.total) > 0 ? 'Pagar' : 'Retener') : 'Pagar el viaje'}</span> (${eur(Number(t.total) > 0 ? t.total : t.hold_total)})</button>` : ''}
       ${t.status === 'awaiting_payment' && adm ? `<p><button class="btn ghost sm" id="tp-mark">Marcar el viaje como pagado</button></p>` : ''}
@@ -1859,7 +1859,7 @@ async function viewBooking(id, seq) {
       <div class="tot"><span>${eur(pb.unit_price)} × ${Number(b.quantity)} ${esc(uq(b.price_unit, b.quantity))}</span><span>${eur(pb.unit_price * b.quantity)}</span></div>
       ${Number(pb.extras_total) ? `<div class="tot"><span>Extras</span><span>${eur(pb.extras_total)}</span></div>` : ''}
       ${Number(b.discount_amount) ? `<div class="tot"><span>Descuento${b.promo_code ? ' (código ' + esc(b.promo_code) + ')' : ''}</span><span>−${eur(b.discount_amount)}</span></div>` : ''}
-      <div class="tot big"><span>Total</span><span>${eur(pb.total)}</span></div>
+      <div class="tot big"><span>Total</span><span>${eur(pb.total)}</span></div>${(mine || compM) && !prov ? vatBreak([b]) : ''}
       ${mkSee ? `<div class="tot"><span>Incluye suplemento de ${esc(compName || 'la empresa')} (${Number(b.hotel_markup_pct)} %)</span><span>${eur(mkA)}</span></div>` : ''}`}
       ${Number(b.credit_used) ? `<div class="tot"><span>Pagado con saldo V Concierge</span><span>−${eur(b.credit_used)}</span></div>${b.status === 'awaiting_payment' ? `<div class="tot"><span>Pendiente</span><span>${eur(Math.max(0, due))}</span></div>` : ''}` : ''}
       <div class="tot"><span>Política de cancelación</span><span>${esc(POL[b.cancel_policy || 'standard'])}</span></div>
@@ -2478,7 +2478,7 @@ async function viewAdmin(tab, seq) {
     const reqs = await q(sb.from('requests').select('*').order('created_at', { ascending: false }).limit(200));
     const TR = await loadTiers(reqs.map(r => r.client_id));
     if (seq !== renderSeq) return;
-    app.innerHTML = head + `<p class="mut small">Orden de atención: V Black, V Privé y V Corporate, V Select y, después, clientes sin suscripción. Dentro de cada grupo, lo urgente y lo más antiguo primero.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
+    app.innerHTML = head + `<p class="mut small">Orden de atención: V Beyond, V Black, V Corporate, V Select y, después, clientes sin suscripción. Dentro de cada grupo, lo urgente y lo más antiguo primero.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
       <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p>${agRule(r)}<p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.kind)}</p>
       <p><a class="btn ghost sm" href="#/solicitud/${esc(r.id)}">Propuesta y viaje</a></p>
       <form class="grid2" data-rq="${esc(r.id)}"><label>Estado<select name="status">${Object.entries(RST).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -2665,6 +2665,8 @@ function planPerks(p) {
   if (p.transfers) L.push(`${p.transfers} traslados aeropuerto ${p.transfers_period === 'month' ? 'al mes' : 'al año'}`);
   if (p.extra_members) L.push(p.extra_members === 1 ? '1 miembro adicional' : `${p.extra_members} miembros adicionales`);
   if (p.corporate) L.push(`Hasta ${p.seats} plazas para tu equipo`);
+  if (p.id === 'beyond') L.push('Acceso exclusivo a los mejores eventos y servicios de cada país', 'Atención personalizada directa, sin intermediarios', '«Lo que necesites»: pide cualquier cosa, con confidencialidad absoluta');
+  else if (p.id === 'black') L.push('«Lo que necesites»: pide cualquier cosa, con confidencialidad absoluta');
   L.push('Concierge personal y atención prioritaria');
   if (p.invite_only) L.push('Solo por invitación');
   return L;
@@ -2715,6 +2717,15 @@ const TABLE_BUDGET = ['Hasta 1.000 €', 'De 1.000 a 3.000 €', 'De 3.000 a 6.0
 // agent: el cliente no sale de V Concierge; su concierge reserva como agencia con nuestra referencia.
 // code: el cliente reserva en la web oficial con el enlace y el código de afiliado de V Concierge (queda registrado para la liquidación).
 // 19 dic: en las reservas como agencia (mesas VIP y entradas de sitios que solo venden en su web) se cobra antes al cliente
+// 19 dic: desglose del IVA incluido por tipo (base y cuota de cada tipo), como exige la ley cuando hay varios tipos
+const vatBreak = list => {
+  const g = {};
+  list.filter(b => !['cancelled', 'refunded'].includes(b.status) && Number(b.total) > 0).forEach(b => { const r = Number(b.vat_pct ?? 21); g[r] = (g[r] || 0) + Number(b.total); });
+  const ks = Object.keys(g).map(Number).sort((a, b) => a - b);
+  if (!ks.length) return '';
+  return `<div class="mut small" style="margin-top:6px">${ks.map(r => { const tot = g[r], base = Math.round(tot / (1 + r / 100) * 100) / 100;
+    return r ? `<div class="tot"><span><span>IVA incluido</span> ${r} % · <span>base</span> ${eur(base)}</span><span>${eur(Math.round((tot - base) * 100) / 100)}</span></div>` : `<div class="tot"><span><span>Exento de IVA</span></span><span>${eur(tot)}</span></div>`; }).join('')}</div>`;
+};
 const agRule = r => r?.payload?.modo === 'agencia' ? `<p class="note small"><b>${'Reserva como agencia: primero cobra al cliente (propuesta pagada) y solo después paga la mesa o las entradas al establecimiento. Si el cliente cancela antes de pagar, V Concierge no habrá adelantado nada.'}</b></p>` : '';
 // 19 dic: al empezar a pagar al establecimiento se bloquea la cancelación del cliente (lo comprueba también la base de datos)
 const AG_LOCK = 'Estamos procesando tu solicitud. En cuanto tu mesa o tus entradas estén confirmadas, te llegarán todos los datos de tu reserva y los códigos QR para presentarlos en la puerta. Desde este momento la reserva ya no se puede cancelar.';
@@ -2864,10 +2875,10 @@ async function viewCuratedPlan(id, seq) {
   // Recibimiento en el aeropuerto por su concierge (15 dic 2026, pedido del usuario): miembros V Black y V Corporate, y cualquier cliente en los planes V Executive
   const [mem] = S.user ? await q(sb.rpc('my_membership')).catch(() => []) : [];
   const memAct = mem?.status === 'active' ? mem.plan_id : null;
-  const airTag = memAct === 'black' ? 'V Black' : memAct === 'corp' ? 'V Corporate' : p?.tags?.includes('ejecutivo') ? 'V Executive' : null;
+  const airTag = memAct === 'beyond' ? 'V Beyond' : memAct === 'black' ? 'V Black' : memAct === 'corp' ? 'V Corporate' : p?.tags?.includes('ejecutivo') ? 'V Executive' : null;
   const black = !!airTag;
   // V Black y V Corporate: incluido en la membresía; planes V Executive sin esa membresía: 120 € + IVA (15 dic 2026, pedido del usuario)
-  const AIR_PRICE = 120, airFree = ['black', 'corp'].includes(memAct);
+  const AIR_PRICE = 120, airFree = ['beyond', 'black', 'corp'].includes(memAct);
   if (seq !== renderSeq) return;
   if (!p) { app.innerHTML = '<h1>Plan no encontrado</h1><p><a href="#/planes">Ver todos los planes</a></p>'; return; }
   const pr = S.profile, adm = isAdmin();
@@ -3008,7 +3019,7 @@ async function viewCuratedPlan(id, seq) {
 async function viewBlack(seq) {
   if (needLogin()) return;
   const [mine] = await q(sb.rpc('my_membership')).catch(() => []);
-  const black = mine?.plan_id === 'black' && mine?.status === 'active';
+  const black = ['black', 'beyond'].includes(mine?.plan_id) && mine?.status === 'active';
   const reqs = black ? await q(sb.from('requests').select('id,ref,status,summary,priority,concierge_only,created_at').eq('client_id', S.user.id).eq('kind', 'black').order('created_at', { ascending: false }).limit(30)) : [];
   if (seq !== renderSeq) return;
   const intro = `<p class="eyebrow">V Black</p><h1>Lo que necesites</h1>
@@ -3061,21 +3072,20 @@ async function viewMembership(seq) {
     if (mine) credit = await q(sb.from('member_credit').select('*').eq('user_id', S.user.id).order('created_at', { ascending: false }).limit(20));
   }
   if (seq !== renderSeq) return;
-  let per = 'year';
+  const per = 'year'; // 19 dic: solo cuota anual
   const draw = () => {
     app.innerHTML = `<h1>Membresía V Concierge</h1>
     <p class="mut" style="max-width:680px">Un círculo privado para quienes vuelven a Ibiza: crédito en cada reserva, traslados incluidos y un concierge que ya conoce tus preferencias.</p>
     ${mine ? memberBox(mine, credit) : ''}
-    <div class="chips" role="group" aria-label="Periodo"><button class="chip" data-per="month" aria-pressed="${per === 'month'}">Mensual</button><button class="chip" data-per="year" aria-pressed="${per === 'year'}">Anual · 2 meses gratis</button></div>
+    <p class="mut small">Cuota anual.</p>
     <div class="cards">${plans.map(p => `<div class="card"><div class="cb">
       <span class="mut small">${p.corporate ? 'Empresas' : p.invite_only ? 'Por invitación' : 'Particulares'}</span>
       <h3>${esc(p.name)}</h3>
-      <span class="price" style="margin:4px 0 0">${eur(per === 'year' ? p.price_year : p.price_month)} ${per === 'year' ? 'al año' : 'al mes'}</span>
+      <span class="price" style="margin:4px 0 0">${eur(p.price_year)} al año</span>
       <ul class="small" style="padding-inline-start:18px;margin:10px 0 14px">${planPerks(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       ${mine ? '' : `<button class="btn${p.invite_only ? ' ghost' : ''}" data-join="${esc(p.id)}" style="margin-top:auto">${p.invite_only ? 'Solicitar invitación' : 'Hacerme miembro'}</button>`}
     </div></div>`).join('')}</div>
     <div id="joinbox" style="margin-top:24px"></div>`;
-    $$('[data-per]').forEach(b => b.onclick = () => { per = b.dataset.per; draw(); });
     $$('[data-join]').forEach(b => b.onclick = () => { if (needLogin()) return; joinForm(plans.find(p => p.id === b.dataset.join), per); });
     $('#mt')?.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -3113,7 +3123,7 @@ function memberBox(m, credit) {
 }
 function joinForm(p, per) {
   $('#joinbox').innerHTML = `<form class="form box" id="jf"><h2>${esc(p.name)}</h2>
-    <label>Periodo<select id="j-per"><option value="year"${per === 'year' ? ' selected' : ''}>Anual · ${eur(p.price_year)}</option><option value="month"${per === 'month' ? ' selected' : ''}>Mensual · ${eur(p.price_month)}</option></select></label>
+    <p><b>${eur(p.price_year)} al año</b></p>
     ${p.corporate ? `<div class="grid2"><label>Empresa<input id="j-co" required></label><label>Plazas<input type="number" id="j-seats" min="1" max="${p.seats}" value="${p.seats}"></label></div>` : ''}
     <label>${p.invite_only ? 'Cuéntanos por qué te interesa' : 'Comentarios'}<textarea id="j-note" maxlength="2000"></textarea></label>
     <label class="chk"><input type="checkbox" required>Acepto que V Concierge me contacte para activar la membresía y enviarme el pago.</label>
@@ -3122,12 +3132,12 @@ function joinForm(p, per) {
   $('#jf').scrollIntoView({ behavior: 'smooth' });
   $('#jf').onsubmit = async ev => {
     ev.preventDefault(); const b = $('#j-go'); b.disabled = true;
-    const period = $('#j-per').value, co = $('#j-co')?.value.trim() || null, seats = $('#j-seats') ? Number($('#j-seats').value) : null, note = $('#j-note').value.trim() || null;
+    const period = 'year', co = $('#j-co')?.value.trim() || null, seats = $('#j-seats') ? Number($('#j-seats').value) : null, note = $('#j-note').value.trim() || null;
     try {
       await q(sb.from('memberships').insert({ user_id: S.user.id, plan_id: p.id, period, company_name: co, seats, note }));
-      const price = period === 'year' ? p.price_year : p.price_month;
+      const price = p.price_year;
       await q(sb.from('requests').insert({ kind: 'membership', destination_id: DESTINATION, name: S.profile?.full_name || S.user.email, email: S.user.email, phone: S.profile?.phone || null, lang: getLang(), source: 'web',
-        summary: [`Membresía: ${p.name}`, `Periodo: ${period === 'year' ? 'anual' : 'mensual'} · ${price} €`, co ? `Empresa: ${co} · ${seats} plazas` : '', p.invite_only ? 'Solicitud de invitación' : '', note].filter(Boolean).join('\n'),
+        summary: [`Membresía: ${p.name}`, `Periodo: anual · ${price} €`, co ? `Empresa: ${co} · ${seats} plazas` : '', p.invite_only ? 'Solicitud de invitación' : '', note].filter(Boolean).join('\n'),
         payload: { plan: p.id, periodo: period, empresa: co, plazas: seats } }));
       toast(p.invite_only ? 'Solicitud de invitación enviada' : 'Solicitud enviada'); render();
     } catch (e) { fail(e); b.disabled = false; }
@@ -4483,7 +4493,7 @@ async function viewConciergePortal(tab, seq) {
   } else if (tab === 'solicitudes') {
     const TR = await loadTiers(reqs.map(r => r.client_id));
     if (seq !== renderSeq) return;
-    app.innerHTML = head + `<p class="mut small">Orden de atención: V Black, V Privé y V Corporate, V Select y, después, clientes sin suscripción.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
+    app.innerHTML = head + `<p class="mut small">Orden de atención: V Beyond, V Black, V Corporate, V Select y, después, clientes sin suscripción.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
       <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p>${agRule(r)}<p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''}</p>
       <p><a class="btn ghost sm" href="#/solicitud/${esc(r.id)}">Propuesta y viaje</a></p>
       <form class="grid2" data-rq="${esc(r.id)}"><label>Estado<select name="status">${Object.entries(RST).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -4531,7 +4541,7 @@ async function companySettlements(org, head, seq, cmgr) {
   const rows = companyRows(bks0, org.id), now = new Date();
   const open = rows.filter(r => !paidBy(pays, r) && dOf(r.starts_at.slice(0, 10)) < now);
   const wk = (freq || 'monthly') === 'weekly', nextTxt = wk ? fdate(ymd(addD(now, (3 - now.getDay() + 7) % 7))) : 'principios de ' + new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString(loc(), { month: 'long' });
-  app.innerHTML = head + payFreqBox(freq || 'monthly', cmgr, pays) + `<div class="kpis"><div class="kpi"><b>${eur(open.reduce((s, r) => s + r.provider_amount, 0))}</b>pendiente de cobrar (${open.length} ${open.length === 1 ? 'reserva ya realizada' : 'reservas ya realizadas'})</div>
+  app.innerHTML = head + payAccHtml(org.id, !!cmgr) + payFreqBox(freq || 'monthly', cmgr, pays) + `<div class="kpis"><div class="kpi"><b>${eur(open.reduce((s, r) => s + r.provider_amount, 0))}</b>pendiente de cobrar (${open.length} ${open.length === 1 ? 'reserva ya realizada' : 'reservas ya realizadas'})</div>
       <div class="kpi"><b>${eur(rows.filter(r => paidBy(pays, r)).reduce((s, r) => s + r.provider_amount, 0))}</b>cobrado</div><div class="kpi"><b>${esc(nextTxt)}</b>próximo pago previsto</div></div>
     <p class="mut" style="max-width:720px">Lo que V Concierge paga a tu empresa: tu comisión por las reservas de tus clientes, el suplemento de tu colección privada y, si un cliente cancela con gastos, tu parte de esos gastos. Importes sin IVA.</p>
     ${open.length ? `<h2>Pendiente de cobrar</h2><div class="scroll"><table class="stack"><thead><tr><th>Reserva</th><th>Fecha</th><th>Servicio</th><th>Cliente</th><th class="n">Comisión</th><th class="n">Suplemento</th><th class="n">Para tu empresa</th></tr></thead><tbody>
@@ -4821,8 +4831,10 @@ async function adminChats(head, seq) {
 let installEvt = null;
 const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const savedTickets = () => { try { return JSON.parse(localStorage.getItem('vc_tickets') || '{}'); } catch (e) { return {}; } };
+// En la demostración nunca se leen ni se guardan datos reales de este navegador (entradas con nombres)
+const savedTickets = () => { if (DEMO) return {}; try { return JSON.parse(localStorage.getItem('vc_tickets') || '{}'); } catch (e) { return {}; } };
 function saveTicketsOffline(o, e, tks) {
+  if (DEMO) return;
   try {
     const all = savedTickets();
     all[o.id] = { ref: o.ref, saved: Date.now(), event: { title_es: e.title_es, title_en: e.title_en, starts_at: e.starts_at, venue: e.venue },
@@ -5567,6 +5579,75 @@ function bindPayFreq(orgId) {
   $('#pfq')?.addEventListener('change', async e => { const v = e.target.value; e.target.disabled = true;
     try { await q(sb.rpc('set_payout_frequency', { p_org: orgId, p_freq: v })); toast(v === 'weekly' ? 'Desde ahora cobras cada semana (pago los miércoles)' : 'Desde ahora cobras cada mes'); render(); } catch (err) { fail(err); e.target.disabled = false; } });
 }
+// ===== Pagos por transferencia SEPA (19 dic 2026) =====
+// Cada empresa guarda su cuenta para cobrar (titular, IBAN, BIC). Solo la ven su titular o gestor y V Concierge.
+// La plataforma prepara la remesa SEPA (pain.001) de las liquidaciones; el responsable la sube a su banco y la firma allí.
+const ibanFmt = s => String(s || '').replace(/(.{4})/g, '$1 ').trim();
+const ibanMask = s => s ? `${s.slice(0, 4)} •••• •••• ${s.slice(-4)}` : '';
+function ibanValid(raw) {
+  const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(s)) return false;
+  const d = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+  let r = 0; for (const ch of d) r = (r * 10 + Number(ch)) % 97;
+  return r === 1;
+}
+function payAccHtml(orgId, canEdit) {
+  setTimeout(() => payAccLoad(orgId, canEdit), 0);
+  return `<div class="box" id="pacc" style="margin-bottom:18px"><p class="mut small" style="margin:0">Cargando la cuenta para cobrar…</p></div>`;
+}
+async function payAccLoad(orgId, canEdit) {
+  const box = $('#pacc'); if (!box) return;
+  const a = await q(sb.from('payout_accounts').select('*').eq('org_id', orgId).maybeSingle()).catch(() => null);
+  if (!$('#pacc')) return;
+  box.innerHTML = `<h3 style="margin-top:0">Cuenta para cobrar</h3>
+    <p class="mut small" style="max-width:720px">V Concierge te paga por transferencia bancaria a esta cuenta. Solo la ven las personas que gestionan tu empresa y la administración de V Concierge.</p>
+    ${a ? `<p><b>${esc(a.holder)}</b> · ${esc(ibanMask(a.iban))}${a.bic ? ' · ' + esc(a.bic) : ''}</p>` : '<p class="note small">Todavía no has guardado la cuenta para cobrar. Sin ella no podemos pagarte por transferencia.</p>'}
+    ${canEdit ? `<details${a ? '' : ' open'}><summary>${a ? 'Cambiar la cuenta' : 'Añadir la cuenta'}</summary><form class="form" id="pacc-f" style="max-width:560px;margin-top:10px">
+      <label>Titular de la cuenta<input id="pacc-h" required maxlength="70" value="${esc(a?.holder || '')}" placeholder="Razón social de la empresa"></label>
+      <label>IBAN<input id="pacc-i" required maxlength="42" autocomplete="off" placeholder="ES12 3456 7890 1234 5678 9012"></label>
+      <label>BIC <span class="mut small">(opcional; obligatorio para cuentas de fuera de la zona SEPA)</span><input id="pacc-b" maxlength="11" value="${esc(a?.bic || '')}"></label>
+      <button class="btn sm">Guardar la cuenta</button></form></details>` : ''}`;
+  $('#pacc-f')?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const iban = $('#pacc-i').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!ibanValid(iban)) return toast('El IBAN no es correcto. Revísalo.', true);
+    try { await q(sb.from('payout_accounts').upsert({ org_id: orgId, holder: $('#pacc-h').value.trim(), iban, bic: $('#pacc-b').value.trim() || null }, { onConflict: 'org_id' })); toast('Cuenta para cobrar guardada'); payAccLoad(orgId, canEdit); }
+    catch (e) { fail(e); }
+  });
+}
+// Texto apto para SEPA: sin acentos ni símbolos raros
+const sepaTxt = (s, n = 70) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9/\-?:().,'+ ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function sepaXml(debtor, nif, rows, execDate, msgId) {
+  const sum = rows.reduce((t, r) => t + Math.round(r.amount * 100), 0) / 100, n = rows.length, now = new Date().toISOString().slice(0, 19);
+  const tx = rows.map((r, i) => `      <CdtTrfTxInf>
+        <PmtId><EndToEndId>${xmlEsc(sepaTxt(`${msgId}-${i + 1}`, 35))}</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">${r.amount.toFixed(2)}</InstdAmt></Amt>
+${r.bic ? `        <CdtrAgt><FinInstnId><BIC>${xmlEsc(r.bic)}</BIC></FinInstnId></CdtrAgt>\n` : ''}        <Cdtr><Nm>${xmlEsc(sepaTxt(r.holder))}</Nm></Cdtr>
+        <CdtrAcct><Id><IBAN>${xmlEsc(r.iban)}</IBAN></Id></CdtrAcct>
+        <RmtInf><Ustrd>${xmlEsc(sepaTxt(r.concept, 140))}</Ustrd></RmtInf>
+      </CdtTrfTxInf>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>${xmlEsc(msgId)}</MsgId><CreDtTm>${now}</CreDtTm><NbOfTxs>${n}</NbOfTxs><CtrlSum>${sum.toFixed(2)}</CtrlSum>
+      <InitgPty><Nm>${xmlEsc(sepaTxt(debtor.holder))}</Nm>${nif ? `<Id><OrgId><Othr><Id>${xmlEsc(sepaTxt(nif, 35).replace(/ /g, ''))}000</Id></Othr></OrgId></Id>` : ''}</InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>${xmlEsc(msgId)}</PmtInfId><PmtMtd>TRF</PmtMtd><BtchBookg>true</BtchBookg><NbOfTxs>${n}</NbOfTxs><CtrlSum>${sum.toFixed(2)}</CtrlSum>
+      <PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl></PmtTpInf>
+      <ReqdExctnDt>${execDate}</ReqdExctnDt>
+      <Dbtr><Nm>${xmlEsc(sepaTxt(debtor.holder))}</Nm></Dbtr>
+      <DbtrAcct><Id><IBAN>${xmlEsc(debtor.iban)}</IBAN></Id></DbtrAcct>
+      <DbtrAgt><FinInstnId>${debtor.bic ? `<BIC>${xmlEsc(debtor.bic)}</BIC>` : '<Othr><Id>NOTPROVIDED</Id></Othr>'}</FinInstnId></DbtrAgt>
+      <ChrgBr>SLEV</ChrgBr>
+${tx}
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>
+`;
+}
 async function providerSettlements(org, head, seq, perm = {}) {
   const [bks0, pays, svcs, invs, priv] = await Promise.all([
     q(sb.from('bookings').select('*').eq('provider_id', org.id).in('status', ['paid', 'completed', 'cancelled', 'refunded']).order('starts_at')),
@@ -5583,7 +5664,7 @@ async function providerSettlements(org, head, seq, perm = {}) {
   const svcName = id => svcs.find(x => x.id === id)?.title_es || '';
   const months = [...new Set(bks.map(b => ym(new Date(b.starts_at))))].sort().reverse();
   const sum = (l, k) => l.reduce((x, b) => x + Number(b[k] || 0), 0);
-  app.innerHTML = head + payFreqBox(freq, perm.mgr, pays) + `<p class="mut" style="max-width:720px">Reservas pagadas o completadas, agrupadas por el mes del servicio. V Concierge te paga el importe «Para ti» ${freq === 'weekly' ? 'cada semana' : 'cada mes'}: lo vendido menos la comisión y su IVA. La factura de la comisión se emite sola con cada pago (y el día 1, lo que quede del mes anterior). Descarga el detalle en CSV para tu gestoría o para Excel. <span>Las reservas que el cliente cancela con gastos cuentan solo por los gastos.</span></p>
+  app.innerHTML = head + payAccHtml(org.id, !!perm.mgr) + payFreqBox(freq, perm.mgr, pays) + `<p class="mut" style="max-width:720px">Reservas pagadas o completadas, agrupadas por el mes del servicio. V Concierge te paga el importe «Para ti» ${freq === 'weekly' ? 'cada semana' : 'cada mes'}: lo vendido menos la comisión y su IVA. La factura de la comisión se emite sola con cada pago (y el día 1, lo que quede del mes anterior). Descarga el detalle en CSV para tu gestoría o para Excel. <span>Las reservas que el cliente cancela con gastos cuentan solo por los gastos.</span></p>
     ${months.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Mes</th><th>Reservas</th><th class="n">Vendido</th><th class="n">Comisión</th><th class="n">IVA comisión</th><th class="n">Para ti</th><th>Liquidación</th><th>Factura</th><th></th></tr></thead><tbody>
     ${months.map(k => { const l = bks.filter(b => ym(new Date(b.starts_at)) === k), np = l.filter(r => pays.some(x => x.frequency === 'weekly' && x.status === 'paid' && (x.items || []).includes(r.ref))).length, pay = pays.find(x => x.period_from === k + '-01' && x.frequency !== 'weekly') || (np ? { status: np === l.length ? 'paid' : 'pending', reference: np === l.length ? 'En pagos semanales' : `${np} de ${l.length} pagadas en pagos semanales` } : null), mi = invs.filter(x => x.period_from === k + '-01'), vat = commVat(sum(l, 'commission_amount'), priv?.country, mi);
       return `<tr><td>${esc(monthName(k))}</td><td>${l.length}</td><td class="n">${eur(sum(l, 'total'))}</td><td class="n">${eur(sum(l, 'commission_amount'))}</td><td class="n">${eur(vat)}${liveInv(mi).length ? '' : '<br><span class="mut small">estimado</span>'}</td><td class="n"><b>${eur(sum(l, 'provider_amount') - vat)}</b></td>
@@ -5724,7 +5805,8 @@ async function adminSettlements(head, seq) {
       <td class="n"><b>${eur(Math.max(0, p.net))}</b></td>
       <td>${p.pay ? `${st(p.pay.status === 'paid' ? 'paid' : 'awaiting_payment', { paid: PST.paid, awaiting_payment: PST[p.pay.status] })}${p.pay.reference ? '<br><span class="mut small">' + esc(p.pay.reference) + '</span>' : ''}` : '<span class="mut small">Sin liquidar</span>'}</td>
       <td class="n"><div class="row" style="justify-content:flex-end">${p.pay?.status === 'paid' ? '' : `<input data-pref="${esc(p.id)}" placeholder="Referencia de la transferencia" style="max-width:220px;margin:0" aria-label="Referencia de la transferencia a ${esc(p.name)}"><button class="btn sm" data-pay="${esc(p.id)}"${p.l.length || p.rap ? '' : ' disabled'}>Marcar pagada</button>`}<button class="btn ghost sm" data-pcsv="${esc(p.id)}">CSV</button></div></td></tr>`).join('')}
-    </tbody></table></div><p><button class="btn ghost sm" id="all-csv">Descargar todo el periodo en CSV</button></p>` : `<p class="mut">No hay nada que liquidar ${freq === 'weekly' ? 'esta semana a quien cobra cada semana' : 'este mes a quien cobra cada mes'}.</p>`}
+    </tbody></table></div><p class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" id="all-csv">Descargar todo el periodo en CSV</button> <button class="btn sm" id="sepa">Preparar la remesa SEPA de lo pendiente</button></p>
+    <p class="mut small" style="max-width:760px">La remesa es un fichero que se sube a la banca online de V Concierge para hacer todas las transferencias de una vez; el banco pide tu firma para enviarlas. Después, marca cada liquidación como pagada con la referencia de la remesa.</p>` : `<p class="mut">No hay nada que liquidar ${freq === 'weekly' ? 'esta semana a quien cobra cada semana' : 'este mes a quien cobra cada mes'}.</p>`}
     ${prov ? `<div class="box" style="margin-top:24px"><h2 style="margin-top:0">Rappel anual ${a.getFullYear() - 1}</h2>
       <p class="mut small" style="max-width:760px">Se calcula solo cada 2 de enero sobre las reservas completadas del año anterior (ventas sin IVA y sin devoluciones), con la escala estándar (1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €), el % fijo pactado como excepción (en Proveedores) o la escala de su contrato firmado. El proveedor lo ve en su panel y tiene 15 días para revisarlo; después se descuenta solo, con su IVA, de las liquidaciones siguientes, también de las semanales.</p>
       ${rapYear.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Proveedor</th><th class="n">Ventas netas</th><th class="n">%</th><th class="n">Rappel</th><th class="n">Con IVA</th><th class="n">Descontado</th><th>Revisión hasta</th><th>Estado</th></tr></thead><tbody>
@@ -5743,6 +5825,31 @@ async function adminSettlements(head, seq) {
   $$('[data-pf]').forEach(x => x.onclick = () => { S.payFreq = x.dataset.pf; render(); });
   $$('[data-per]').forEach(x => x.onclick = () => { if (freq === 'weekly') S.payWeek = x.dataset.per; else S.payMonth = x.dataset.per; render(); });
   $$('[data-pcsv]').forEach(x => x.onclick = () => { const p = list.find(y => y.id === x.dataset.pcsv); downloadCsv(`liquidacion-${tag}-${p.name.replace(/[^\w]+/g, '-')}.csv`, csvH, csvR(p.l)); });
+  $('#sepa')?.addEventListener('click', async () => {
+    const pend = list.filter(p => p.pay?.status !== 'paid' && p.net > 0);
+    if (!pend.length) return toast('No hay liquidaciones pendientes con importe a pagar', true);
+    const [deb, accs, bs] = await Promise.all([q(sb.from('company_bank').select('*').maybeSingle()).catch(() => null),
+      q(sb.from('payout_accounts').select('*').in('org_id', pend.map(p => p.id))).catch(() => []), q(sb.from('billing_settings').select('legal_name,tax_id').maybeSingle()).catch(() => null)]);
+    if (!deb) {
+      const holder = prompt('Cuenta de V Concierge desde la que salen los pagos. Titular:', bs?.legal_name || ''); if (!holder) return;
+      const iban = (prompt('IBAN de la cuenta de V Concierge:') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!ibanValid(iban)) return toast('El IBAN no es correcto', true);
+      const bic = (prompt('BIC de tu banco (opcional):') || '').trim() || null;
+      try { await q(sb.from('company_bank').upsert({ id: true, holder, iban, bic })); toast('Cuenta de V Concierge guardada. Vuelve a pulsar para preparar la remesa.'); } catch (e) { fail(e); }
+      return;
+    }
+    const ok = pend.filter(p => accs.some(a => a.org_id === p.id)), miss = pend.filter(p => !accs.some(a => a.org_id === p.id));
+    if (!ok.length) return toast('Ninguna de estas empresas ha guardado todavía su cuenta para cobrar', true);
+    const d = new Date(); d.setDate(d.getDate() + 1); const exec = ymd(d), msgId = `VC-${tag}-${Date.now().toString(36).toUpperCase()}`.slice(0, 35);
+    const rows = ok.map(p => { const a = accs.find(x => x.org_id === p.id); return { holder: a.holder, iban: a.iban, bic: a.bic, amount: Math.round(p.net * 100) / 100, concept: `V Concierge liquidacion ${label} ${p.name}` }; });
+    const total = rows.reduce((t, r) => t + r.amount, 0);
+    if (!confirm(`Remesa SEPA de ${rows.length} transferencias por ${eur(total)} desde ${ibanMask(deb.iban)}.${miss.length ? `
+
+Sin cuenta para cobrar (no van en la remesa): ${miss.map(p => p.name).join(', ')}.` : ''}
+
+Se descarga el fichero; no se envía nada. ¿Continuar?`)) return;
+    downloadText(`remesa-sepa-${tag}.xml`, sepaXml(deb, bs?.tax_id, rows, exec, msgId));
+    toast(`Remesa ${msgId} descargada. Súbela a tu banco y, cuando la firmes, marca cada liquidación como pagada con esa referencia.`);
+  });
   $('#all-csv')?.addEventListener('click', () => downloadCsv(`liquidaciones-${prov ? 'proveedores' : 'empresas'}-${tag}.csv`, [prov ? 'Proveedor' : 'Empresa', ...csvH], list.flatMap(p => csvR(p.l).map(r => [p.name, ...r]))));
   $$('[data-pay]').forEach(x => x.onclick = async () => {
     const p = list.find(y => y.id === x.dataset.pay);

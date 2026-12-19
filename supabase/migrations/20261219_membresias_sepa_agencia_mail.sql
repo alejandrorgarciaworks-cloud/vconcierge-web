@@ -1,0 +1,8 @@
+-- Aplicadas el 19 dic 2026 (tarde):
+-- «membresias_beyond_solo_anual»: V Select 2 %, V Corporate 2 %, V Black 3 %, V Beyond 5 % (12.000 €/año, por invitación);
+--   V Privé inactivo; solo cuota anual (memberships_guard fuerza period = 'year'); V Beyond primero en client_tier/client_tiers
+--   y con «Lo que necesites» (requests_guard).
+-- «agencia_aviso_por_correo»: agency_start_payment llama a la función agency-mail (correo «Estamos procesando tu solicitud»).
+-- «remesa_sepa_cuentas»: private.iban_ok (módulo 97), tabla payout_accounts (IBAN completo; solo titular/gestor y plataforma;
+--   actualiza organization_private.iban_last4) y company_bank (cuenta de V Concierge, solo plataforma). La remesa SEPA
+--   (pain.001.001.03) se genera en el navegador del administrador y se sube al banco; no se envía nada desde la plataforma.

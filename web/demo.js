@@ -218,7 +218,7 @@ class Query {
   }
 }
 // Tablas que en la demostración vienen solo de la memoria: así nunca se ven datos reales de personas o empresas.
-const DEMO_ONLY = new Set(['bookings', 'profiles', 'user_roles', 'organization_members', 'organization_private', 'company_clients', 'concierges', 'client_concierge', 'requests', 'concierge_messages',
+const DEMO_ONLY = new Set(['payout_accounts', 'company_bank', 'bookings', 'profiles', 'user_roles', 'organization_members', 'organization_private', 'company_clients', 'concierges', 'client_concierge', 'requests', 'concierge_messages',
   'messages', 'memberships', 'member_credit', 'invoices', 'payouts', 'favorites', 'plan_favorites', 'cart_items', 'trips', 'planner_trips', 'planner_items', 'proposals', 'proposal_items', 'booking_events',
   'booking_documents', 'booking_handover', 'support_tickets', 'support_messages', 'office_threads', 'office_messages', 'org_collections', 'collection_services', 'collection_fees', 'org_invites', 'employees',
   'sales_reps', 'crm_accounts', 'crm_activities', 'crm_contracts', 'opportunities', 'job_applications', 'ethics_reports', 'ethics_messages', 'billing_settings', 'billing_alerts', 'ops_alerts', 'ticket_orders', 'tickets',
@@ -254,7 +254,7 @@ const RPC = {
     rows('bookings').push(b); save(); return b;
   },
   async set_booking_status(real, a) { const b = rows('bookings').find(x => x.id === a.p_booking_id); if (b) { b.status = a.p_status; b.updated_at = now(); if (a.p_status === 'cancelled') b.cancelled_at = now(); if (a.p_status === 'paid') b.paid_at = now(); save(); } return b || null; },
-  async org_account() { return [{ disabled_sections: [], manager_name: 'Equipo V Concierge', manager_email: 'info@vconcierge.es', manager_phone: null }]; },
+  async org_account() { return [{ disabled_sections: [], manager_name: 'Gestor de cuenta (demo)', manager_email: null, manager_phone: null }]; },
   async my_collection() { return null; },
   async my_membership() { return []; },
   async pay_gateway() { return 'stripe'; },
