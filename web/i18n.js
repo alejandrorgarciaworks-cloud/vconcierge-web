@@ -275,6 +275,7 @@ servicios¦services¦Leistungen¦prestations¦servizi
 sin coste¦free¦kostenlos¦gratuit¦gratis
 Villas¦Villas¦Villen¦Villas¦Ville
 Barcos¦Boats¦Boote¦Bateaux¦Barche
+Yates y barcos¦Yachts and boats¦Yachten und Boote¦Yachts et bateaux¦Yacht e barche
 Mesas VIP¦VIP tables¦VIP-Tische¦Tables VIP¦Tavoli VIP
 Restaurantes¦Restaurants¦Restaurants¦Restaurants¦Ristoranti
 Hoteles¦Hotels¦Hotels¦Hôtels¦Hotel
