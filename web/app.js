@@ -247,9 +247,9 @@ const priceTxt = s => s.price_unit === 'free' ? 'Sin coste de reserva' : `Desde 
 
 // ===== Estado =====
 // Columnas públicas: la comisión de V Concierge y las notas internas no se leen desde aquí (solo admin_commissions)
-const SVC_COLS = 'id,provider_id,category_id,destination_id,title_es,title_en,description_es,description_en,i18n,zone,price_from,price_unit,currency,capacity,min_units,exclusive,booking_mode,cancellation_policy,extras,status,featured,created_at,updated_at,open_from,open_to,cancel_policy,deposit_amount,required_docs,ses_code,withdrawal_rule,featured_until,start_times,external_mode,external_url,external_code,external_commission_pct,external_terms_accepted_at';
+const SVC_COLS = 'id,provider_id,category_id,destination_id,title_es,title_en,description_es,description_en,i18n,zone,price_from,price_unit,currency,capacity,min_units,exclusive,booking_mode,cancellation_policy,extras,status,featured,created_at,updated_at,open_from,open_to,cancel_policy,deposit_amount,required_docs,ses_code,withdrawal_rule,featured_until,start_times,external_mode,external_url,external_code,external_commission_pct,external_terms_accepted_at,vat_pct';
 const EVT_COLS = 'id,org_id,destination_id,title_es,title_en,description_es,description_en,i18n,venue,address,starts_at,ends_at,image_path,status,max_per_order,created_by,created_at,updated_at,external_mode,external_url,external_code,external_commission_pct,external_terms_accepted_at';
-const CAT_COLS = 'id,name_es,name_en,default_unit,exclusive_by_default,sort,open_from,open_to,withdrawal_rule';
+const CAT_COLS = 'id,name_es,name_en,default_unit,exclusive_by_default,sort,open_from,open_to,withdrawal_rule,vat_pct';
 const S = { mfaOn: false, mfaPending: false, aal2: false, session: null, user: null, profile: null, roles: [], orgs: [], rep: null, office: null, emp: null, cats: [], catalog: null, catFilter: '', search: '', price: '', forClient: null, conc: null };
 // Administración solo con verificación en dos pasos superada en esta sesión (la base de datos exige lo mismo).
 const hasAdminRole = () => S.roles.includes('admin');
@@ -1874,7 +1874,7 @@ async function viewBooking(id, seq) {
         ${Number(b.refund_fee) && (b.refund_fee_payer === 'client' || !mine) ? `<div class="tot"><span>${b.refund_fee_payer === 'client' ? 'Gasto de devolución descontado' : b.refund_fee_payer === 'provider' ? 'Gasto de devolución a cargo del proveedor' : 'Gasto de devolución a cargo de V Concierge'}</span><span>${eur(b.refund_fee)}</span></div>` : ''}` : ''}
       ${b.company_id && (adm || compName) ? `<div class="tot"><span>Reservada por empresa</span><span>${esc(compName || 'Empresa')}${Number(b.referral_amount) ? ' · comisión ' + eur(b.referral_amount) : ''}</span></div>` : ''}
       ${adm && Number(b.co_referral_amount) ? `<div class="tot"><span>Concierge externo (reparto en tercios)</span><span>${eur(b.co_referral_amount)}</span></div>` : ''}
-      ${(prov || adm) && !mine ? `<div class="tot"><span>Comisión V Concierge (${Number(b.commission_pct)} %)</span><span>${eur(b.commission_amount)}</span></div><div class="tot"><span>Para el proveedor</span><span>${eur(b.provider_amount)}</span></div>` : ''}
+      ${(prov || adm) && !mine ? `<div class="tot"><span><span>Comisión V Concierge</span> (${Number(b.commission_pct)} % <span>sobre</span> ${eur(Math.round((Number(pb.total) - Number(b.hotel_markup && pf === 1 ? b.hotel_markup : 0) + Number(b.discount_amount || 0)) / (1 + Number(b.vat_pct ?? 21) / 100) * 100) / 100)} <span>sin IVA</span>)</span><span>${eur(b.commission_amount)}</span></div><div class="tot"><span><span>IVA de la comisión</span> (21 %)</span><span>${eur(Math.round(Number(b.commission_amount) * 21) / 100)}</span></div><div class="tot"><span>Para el proveedor</span><span>${eur(b.provider_amount)}</span></div>` : ''}
       ${prov || adm ? `<div class="tot"><span>Cliente</span><span>${esc(b.client_name)} · ${esc(b.client_email)}${b.client_phone ? ' · ' + esc(b.client_phone) : ''}</span></div>` : ''}
       ${b.notes ? `<p style="margin-top:12px"><b>Notas:</b> ${esc(b.notes)}</p>` : ''}
     </div>
@@ -2238,6 +2238,8 @@ async function serviceEditor(org, id, head, seq) {
       <label>Zona o punto de encuentro<input id="f-zone" value="${esc(s.zone)}"></label></fieldset>
     <fieldset><legend>Precio y reserva</legend><div class="grid2">
       <label>Precio desde (€)<input id="f-price" type="number" min="0" step="0.01" required value="${esc(s.price_from ?? '')}"></label>
+      ${isAdmin() ? `<label>IVA del servicio<select id="f-vat"><option value="">El de la categoría</option>${[0, 4, 10, 21].map(x => `<option value="${x}"${s.vat_pct != null && Number(s.vat_pct) === x ? ' selected' : ''}>${x} %</option>`).join('')}</select></label>`
+        : `<p class="mut small"><span>Precio con IVA incluido. IVA del servicio:</span> ${esc(String(s.vat_pct ?? S.cats?.find(c => c.id === s.category_id)?.vat_pct ?? 21))} % · <span>la comisión de V Concierge se calcula sobre el precio sin IVA. Si el IVA no es correcto, escríbenos.</span></p>`}
       <label>Por<select id="f-unit">${opt(UNIT, s.price_unit)}</select></label>
       <label>Mínimo de unidades<input id="f-min" type="number" min="0.5" step="0.5" value="${esc(s.min_units ?? 1)}"></label>
       <label>Capacidad máxima (personas)<input id="f-cap" type="number" min="1" value="${esc(s.capacity ?? '')}"></label>
@@ -2309,6 +2311,7 @@ async function serviceEditor(org, id, head, seq) {
       zone: v('f-zone') || null, price_from: Number(v('f-price')) || 0, price_unit: v('f-unit'), min_units: Number(v('f-min')) || 1, capacity: v('f-cap') ? Number(v('f-cap')) : null,
       booking_mode: v('f-mode'), exclusive: $('#f-exc').checked, extras, open_from: v('f-of') || null, open_to: v('f-ot') || null, start_times: fixTimes(), cancellation_policy: v('f-can') || null, cancel_policy: v('f-cp') || 'standard', deposit_amount: Number(v('f-dep') || 0), ses_code: v('f-ses') || null, required_docs: $$('.f-doc').filter(x => x.checked).map(x => x.value), status: v('f-st') };
     if (row.start_times === 'BAD') return toast('Escribe al menos una hora de inicio, por ejemplo 10:00', true);
+    if (isAdmin() && $('#f-vat')) row.vat_pct = v('f-vat') === '' ? null : Number(v('f-vat'));
     if (isAdmin() && $('#f-xm')) { const vip = row.category_id === 'vip-tables'; row.external_mode = vip ? v('f-xm') || null : null; if (!vip) { row.external_url = null; row.external_code = null; } else { row.external_url = v('f-xu') || null; row.external_code = v('f-xc') || null;
       if (row.external_mode === 'code' && (!row.external_url || !row.external_code)) return toast('Para «enlace con código» pon el enlace y el código de V Concierge', true);
       if (row.external_mode === 'direct') { if (!row.external_url) return toast('Pon el enlace de la web de venta del proveedor', true); row.external_code = null; }
@@ -2498,8 +2501,17 @@ async function viewAdmin(tab, seq) {
   } else if (tab === 'proveedores') {
     const [orgs, privs, svcs] = await Promise.all([q(sb.from('organizations').select('*').eq('kind', 'provider').order('created_at', { ascending: false })), q(sb.from('organization_private').select('*')), q(sb.from('services').select('id,title_es,provider_id,category_id,status').neq('status', 'archived').order('title_es'))]);
     const com = await q(sb.rpc('admin_commissions')); svcs.forEach(v => { v.commission_pct = com.services?.[v.id] ?? null; });
+    const cats = await q(sb.from('categories').select('id,name_es,vat_pct,sort').order('sort'));
+    const svat = await q(sb.from('services').select('id,vat_pct').in('id', svcs.map(v => v.id))).catch(() => []);
     if (seq !== renderSeq) return;
-    app.innerHTML = head + `<div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Comisión %</th><th>Rappel anual %</th><th></th></tr></thead><tbody>
+    const catOf = id => cats.find(c => c.id === id);
+    app.innerHTML = head + `<h2 style="margin-top:0">Comisión e IVA por categoría</h2>
+      <p class="mut small">Todas las comisiones, de V Concierge y de los colaboradores, se calculan sobre el precio sin IVA: precio ÷ (1 + IVA del servicio) × comisión. Después se suma el 21 % de IVA de la factura de comisión. Los tipos de IVA son orientativos: confírmalos con la gestoría. Solo afectan a reservas nuevas.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>Categoría</th><th>Comisión por defecto %</th><th>IVA del servicio</th></tr></thead><tbody>
+      ${cats.map(c => `<tr><td>${esc(c.name_es)}</td><td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-ccom="${esc(c.id)}" value="${esc(com.categories?.[c.id] ?? '')}" aria-label="Comisión de ${esc(c.name_es)}"></td>
+        <td><select data-cvat="${esc(c.id)}" aria-label="IVA de ${esc(c.name_es)}">${[0, 4, 10, 21].map(x => `<option value="${x}"${Number(c.vat_pct) === x ? ' selected' : ''}>${x} %</option>`).join('')}</select></td></tr>`).join('')}
+      </tbody></table></div>
+      <h2 style="margin-top:28px">Proveedores</h2><div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Comisión %</th><th>Rappel anual %</th><th></th></tr></thead><tbody>
       ${orgs.map(o => { const p = privs.find(x => x.org_id === o.id) || {}; return `<tr><td>${esc(o.trade_name)}<br><span class="mut small">${esc(o.city)}</span></td><td>${esc(p.tax_id)}</td><td>${esc(p.billing_email)} ${esc(p.phone)}</td><td>${st(o.status, OST)}</td>
         <td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-com="${esc(o.id)}" value="${esc(p.commission_pct ?? '')}" placeholder="20" aria-label="Comisión de ${esc(o.trade_name)}"></td>
         <td><input type="number" min="0" max="30" step="0.5" style="width:90px" data-rap="${esc(o.id)}" value="${esc(p.rappel_pct ?? '')}" placeholder="1–3" title="Vacío: escala 1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €. Un % fijo solo como excepción pactada." aria-label="Rappel de ${esc(o.trade_name)}"></td>
@@ -2507,10 +2519,14 @@ async function viewAdmin(tab, seq) {
       </tbody></table></div><p class="mut small">La comisión vacía usa la de cada categoría (por defecto: vuelos privados, restaurantes y tiendas 10 %; barcos, villas, hoteles, mesas VIP, coches, chófer y seguridad 15 %; bienestar y actividades 20 %). Rappel anual: vacío = escala estándar sobre las ventas netas del año (sin IVA ni devoluciones): 1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €. Un % fijo (por ejemplo 5 %) solo como excepción pactada; si la empresa tiene un contrato firmado con escala de rappel, manda la escala del contrato. Se guardan al salir del campo.</p>
       <h2 style="margin-top:28px">Comisión por servicio</h2>
       <p class="mut small">Prioridad: comisión del servicio → comisión del proveedor → comisión de la categoría. Vacío = hereda. Solo afecta a reservas nuevas.</p>
-      ${svcs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Proveedor</th><th>Categoría</th><th>Hereda</th><th>Comisión %</th></tr></thead><tbody>
+      ${svcs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Proveedor</th><th>Categoría</th><th>Hereda</th><th>Comisión %</th><th>IVA</th></tr></thead><tbody>
       ${svcs.map(v => { const op = privs.find(x => x.org_id === v.provider_id)?.commission_pct; const inh = op != null ? Number(op) : 20; return `<tr><td>${esc(v.title_es)}</td><td>${esc(orgs.find(o => o.id === v.provider_id)?.trade_name)}</td><td>${esc(v.category_id)}</td><td>${esc(inh)} %${op != null ? ' (proveedor)' : ''}</td>
-        <td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-scom="${esc(v.id)}" value="${esc(v.commission_pct ?? '')}" placeholder="${esc(inh)}" aria-label="Comisión de ${esc(v.title_es)}"></td></tr>`; }).join('')}
+        <td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-scom="${esc(v.id)}" value="${esc(v.commission_pct ?? '')}" placeholder="${esc(inh)}" aria-label="Comisión de ${esc(v.title_es)}"></td>
+        <td><select data-svat="${esc(v.id)}" aria-label="IVA de ${esc(v.title_es)}"><option value="">${esc(String(catOf(v.category_id)?.vat_pct ?? 21))} % (categoría)</option>${[0, 4, 10, 21].map(x => { const cur = svat.find(z => z.id === v.id)?.vat_pct; return `<option value="${x}"${cur != null && Number(cur) === x ? ' selected' : ''}>${x} %</option>`; }).join('')}</select></td></tr>`; }).join('')}
       </tbody></table></div>` : '<p class="mut">No hay servicios.</p>'}`;
+    $$('[data-ccom]').forEach(x => x.onchange = async () => { if (x.value === '') return toast('Pon un porcentaje', true); try { await q(sb.from('categories').update({ default_commission_pct: Number(x.value) }).eq('id', x.dataset.ccom)); toast('Comisión de la categoría guardada'); } catch (e) { fail(e); } });
+    $$('[data-cvat]').forEach(x => x.onchange = async () => { try { await q(sb.from('categories').update({ vat_pct: Number(x.value) }).eq('id', x.dataset.cvat)); S.catalog = null; toast('IVA de la categoría guardado'); } catch (e) { fail(e); } });
+    $$('[data-svat]').forEach(x => x.onchange = async () => { try { await q(sb.from('services').update({ vat_pct: x.value === '' ? null : Number(x.value) }).eq('id', x.dataset.svat)); S.catalog = null; toast('IVA del servicio guardado'); } catch (e) { fail(e); } });
     $$('[data-scom]').forEach(x => x.onchange = async () => { try { await q(sb.from('services').update({ commission_pct: x.value === '' ? null : Number(x.value) }).eq('id', x.dataset.scom)); toast('Comisión del servicio guardada'); } catch (e) { fail(e); } });
     $$('[data-os]').forEach(x => x.onclick = async () => { try { await q(sb.from('organizations').update({ status: x.dataset.v }).eq('id', x.dataset.os)); S.catalog = null; toast('Proveedor actualizado'); render(); } catch (e) { fail(e); } });
     $$('[data-rap]').forEach(x => x.onchange = async () => { try { await q(sb.from('organization_private').update({ rappel_pct: x.value === '' ? null : Number(x.value) }).eq('org_id', x.dataset.rap)); toast('Rappel guardado'); } catch (e) { fail(e); } });
@@ -6125,7 +6141,7 @@ async function crmAccount(head, seq, id) {
   const months = (a.months || []).map((v, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1); return { l: d.toLocaleDateString(loc(), { month: 'short' }), v: Number(v), tip: `${d.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}: ${eur(v)}` }; });
   const allDone = ob.length && ob.every(x => x.done);
   const disabled = new Set(a.disabled_sections || []);
-  const cond = c => org.kind === 'provider' ? `Comisión de V Concierge <b>${c.commission_pct ?? '—'} %</b>${rapTxt(c.rappel)}` : `Descuento para sus clientes <b>${c.client_discount_pct ?? 0} %</b><br>Comisión para la empresa <b>${c.referral_pct ?? 0} %</b>`;
+  const cond = c => org.kind === 'provider' ? `Comisión de V Concierge <b>${c.commission_pct ?? '—'} %</b> <span>sobre el precio sin IVA</span>${rapTxt(c.rappel)}` : `Descuento para sus clientes <b>${c.client_discount_pct ?? 0} %</b><br>Comisión para la empresa <b>${c.referral_pct ?? 0} %</b>`;
   const cStatus = c => c.status === 'signed' && c.ends_on && new Date(c.ends_on) < dayStart() ? 'expired' : c.status;
   app.innerHTML = head + `<p><a href="#/comercial/cuentas">← Cuentas</a></p>
     <div class="row" style="justify-content:space-between;align-items:flex-start">
@@ -6432,7 +6448,7 @@ async function orgContracts(org, head, seq, acc) {
   const sigOf = c => esg.find(e => e.ref_id === c.id);
   const sigCell = c => c.status === 'sent' ? (canSign ? `<button type="button" class="btn sm" data-sgc="${esc(c.id)}">Revisar y firmar</button>` : '<span class="mut small">Pendiente de firma del titular o un gestor</span>')
     : sigOf(c) ? `<button type="button" class="btn ghost sm" data-sgdl="${esc(sigOf(c).id)}" data-sgref="${esc(sigOf(c).ref)}">Descargar firmado</button>` : '';
-  const cond = c => org.kind === 'provider' ? `Comisión de V Concierge <b>${c.commission_pct ?? '—'} %</b>${rapTxt(c.rappel)}` : `Descuento para tus clientes <b>${c.client_discount_pct ?? 0} %</b><br>Comisión para tu empresa <b>${c.referral_pct ?? 0} %</b>`;
+  const cond = c => org.kind === 'provider' ? `Comisión de V Concierge <b>${c.commission_pct ?? '—'} %</b> <span>sobre el precio sin IVA</span>${rapTxt(c.rappel)}` : `Descuento para tus clientes <b>${c.client_discount_pct ?? 0} %</b><br>Comisión para tu empresa <b>${c.referral_pct ?? 0} %</b>`;
   app.innerHTML = head + (list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Estado</th><th>Condiciones</th><th>Vigencia</th><th>Firmado</th><th></th></tr></thead><tbody>${list.map(c => `<tr><td>${cpill(c.status === 'signed' && c.ends_on && new Date(c.ends_on) < dayStart() ? 'expired' : c.status)}</td><td>${cond(c)}</td><td>${esc(dshort(c.starts_on))} – ${esc(dshort(c.ends_on)) || 'sin fin'}</td><td>${esc(dshort(c.signed_at))}</td><td class="n">${sigCell(c)}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="mut">Todavía no tienes un contrato enviado. Tu gestor te lo hará llegar.</p>') + `<p class="mut small">El contrato se firma aquí con firma electrónica (lo firma el titular o un gestor de la empresa). Para cualquier cambio en las condiciones, habla con tu gestor.</p>`;
   $$('[data-sgc]').forEach(b => b.onclick = () => signDialog({ kind: 'partner', id: b.dataset.sgc, onDone: () => render() }));

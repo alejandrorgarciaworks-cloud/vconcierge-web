@@ -1,0 +1,9 @@
+-- Aplicadas el 19 dic 2026: «comision_sobre_base_sin_iva», «iva_servicio_solo_plataforma» y «proteger_agency_paying_at».
+-- Regla: la comisión de V Concierge (y el % de los colaboradores) se calcula sobre la base sin IVA:
+--   comisión = precio ÷ (1 + IVA del servicio) × %; la factura de comisión suma después el 21 %.
+-- - categories.vat_pct (10: vuelos privados, villas, hoteles, mesas VIP, restaurantes, chófer; 21: el resto), orientativo;
+-- - services.vat_pct (opcional, solo la plataforma), events.vat_pct (21), bookings.vat_pct y ticket_orders.vat_pct guardados;
+-- - private.service_vat(), private.comm_on(); create_booking, respond_proposal, buy_tickets, ventas en web propia
+--   (external_sales.commission_amount generado) y rappel anual con el IVA real de cada reserva;
+-- - services_guard/events_guard: el proveedor no puede cambiar el IVA; requests_guard: agency_paying_at solo por función.
+-- y «permisos_columnas_nuevas»: lectura de services/categories/events.vat_pct y requests.agency_paying_at.

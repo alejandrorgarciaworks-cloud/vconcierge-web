@@ -34,11 +34,11 @@ function svc(i, title, en, price, unit, desc) {
     commission_pct: null, open_from: '09:00:00', open_to: '20:00:00', cancel_policy: 'standard', deposit_amount: null, required_docs: [], i18n: {}, i18n_stale: false, created_at: now(), updated_at: now() };
 }
 function bk(n, s, client, status, start, extra = {}) {
-  const total = s.price_from, pct = 15, comm = Math.round(total * pct) / 100;
+  const total = s.price_from, pct = 15, vat = s.vat_pct ?? 21, comm = Math.round(total / (1 + vat / 100) * pct) / 100; // sobre la base sin IVA
   return { id: id(500 + n), ref: 'DEMO-' + (1000 + n), client_id: client.id, service_id: s.id, provider_id: PROV, destination_id: 'ibiza', starts_at: day(start), ends_at: day(start, 18), guests: 6,
     status, mode: 'on_request', price_unit: s.price_unit, unit_price: total, quantity: 1, extras: [], extras_total: 0, total, commission_pct: pct, commission_amount: comm, provider_amount: total - comm,
     currency: 'EUR', client_name: client.name, client_email: client.email, client_phone: '+34 600 000 000', notes: null, source: 'web', created_at: day(-3), updated_at: day(-1),
-    discount_amount: 0, referral_amount: 0, credit_used: 0, hotel_markup: 0, hotel_markup_pct: 0, paid_at: ['paid', 'completed'].includes(status) ? day(-1) : null, ...extra };
+    discount_amount: 0, referral_amount: 0, credit_used: 0, hotel_markup: 0, hotel_markup_pct: 0, vat_pct: s.vat_pct ?? 21, paid_at: ['paid', 'completed'].includes(status) ? day(-1) : null, ...extra };
 }
 function seed(key) {
   const T = {};
@@ -63,7 +63,7 @@ function seed(key) {
       { id: id(601), org_id: HOTEL, name: 'Sophie', surname: 'Martin', email: g1.email, phone: '+33 600 000 000', lang: 'fr', room: '204', stay_from: day(-2).slice(0, 10), stay_to: day(5).slice(0, 10), guests: 2, created_at: day(-2) },
       { id: id(602), org_id: HOTEL, name: 'James', surname: 'Taylor', email: g2.email, phone: '+44 7700 900000', lang: 'en', room: '312', stay_from: day(0).slice(0, 10), stay_to: day(7).slice(0, 10), guests: 4, created_at: day(0) },
       { id: id(603), org_id: HOTEL, name: 'Familia', surname: 'Rossi', email: 'rossi.demo@example.com', phone: '+39 300 000 0000', lang: 'it', room: 'Suite 1', stay_from: day(3).slice(0, 10), stay_to: day(10).slice(0, 10), guests: 5, created_at: day(-1) }];
-    const ref10 = b => ({ ...b, company_id: HOTEL, referral_amount: Math.min(Math.round(b.total * 10) / 100, b.commission_amount / 2) });
+    const ref10 = b => ({ ...b, company_id: HOTEL, referral_amount: Math.min(Math.round(b.total / 1.21 * 10) / 100, b.commission_amount / 2) });
     T.bookings = [ref10(bk(1, svcs[0], g1, 'paid', 2, { company_client_id: id(601) })), ref10(bk(2, svcs[2], g2, 'requested', 4, { company_client_id: id(602) })), ref10(bk(3, svcs[1], g1, 'completed', -1, { company_client_id: id(601) }))];
   } else if (key === 'proveedor') {
     T.organization_members.push({ org_id: PROV, user_id: U.proveedor, member_role: 'owner' }); T.user_roles.push({ user_id: U.proveedor, role: 'provider' });
@@ -243,13 +243,13 @@ const RPC = {
   async create_booking(real, a) {
     const q0 = await quote(real, a); if (!q0) throw new Error('No se ha podido calcular el precio de la demostración');
     let s = memSvc(a.p_service_id); if (!s) { const { data } = await real.from('services').select('*').eq('id', a.p_service_id).maybeSingle(); s = data || {}; }
-    const pct = Number(s.commission_pct) || 15, comm = Math.round(q0.total * pct) / 100, me = rows('profiles').find(p => p.id === U[DEMO.key]) || {};
+    const pct = Number(s.commission_pct) || 15, vat = Number(s.vat_pct ?? 21), comm = Math.round(q0.total / (1 + vat / 100) * pct) / 100, me = rows('profiles').find(p => p.id === U[DEMO.key]) || {};
     const cc = a.p_company_client_id ? rows('company_clients').find(c => c.id === a.p_company_client_id) : null;
     const b = { id: uuid(), ref: ref(), client_id: cc ? null : U[DEMO.key], service_id: a.p_service_id, provider_id: s.provider_id, destination_id: 'ibiza', starts_at: a.p_starts_at, ends_at: a.p_ends_at,
       guests: a.p_guests || 1, status: s.booking_mode === 'instant' ? 'awaiting_payment' : 'requested', mode: s.booking_mode || 'on_request', price_unit: s.price_unit, unit_price: q0.unit_price, quantity: q0.quantity,
-      extras: [], extras_total: 0, total: q0.total, commission_pct: pct, commission_amount: comm, provider_amount: q0.total - comm, currency: 'EUR',
+      extras: [], extras_total: 0, total: q0.total, commission_pct: pct, commission_amount: comm, provider_amount: q0.total - comm, vat_pct: vat, currency: 'EUR',
       client_name: cc ? `${cc.name} ${cc.surname || ''}`.trim() : me.full_name, client_email: cc ? cc.email : me.email, client_phone: cc ? cc.phone : me.phone, notes: a.p_notes, source: 'demo',
-      company_id: DEMO.key === 'hotel' ? HOTEL : null, company_client_id: cc?.id || null, referral_amount: DEMO.key === 'hotel' ? Math.min(Math.round(q0.total * 10) / 100, comm / 2) : 0,
+      company_id: DEMO.key === 'hotel' ? HOTEL : null, company_client_id: cc?.id || null, referral_amount: DEMO.key === 'hotel' ? Math.min(Math.round(q0.total / (1 + vat / 100) * 10) / 100, comm / 2) : 0,
       discount_amount: 0, credit_used: 0, hotel_markup: 0, created_at: now(), updated_at: now() };
     rows('bookings').push(b); save(); return b;
   },
