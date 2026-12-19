@@ -1102,7 +1102,7 @@ function mfaBox(el) {
       for (const f of (all?.all || []).filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'V Concierge ' + new Date().toISOString().slice(0, 16), issuer: 'V Concierge' });
       if (error) throw error;
-      el.innerHTML = intro + `<ol class="small" style="padding-left:18px"><li>Instala en tu móvil una app de autenticación (Google Authenticator, Microsoft Authenticator o 1Password).</li><li>En la app, añade una cuenta y escanea este código QR.</li><li>Escribe el código de 6 cifras que te muestra la app.</li></ol>
+      el.innerHTML = intro + `<ol class="small" style="padding-inline-start:18px"><li>Instala en tu móvil una app de autenticación (Google Authenticator, Microsoft Authenticator o 1Password).</li><li>En la app, añade una cuenta y escanea este código QR.</li><li>Escribe el código de 6 cifras que te muestra la app.</li></ol>
         <img src="${esc(data.totp.qr_code)}" alt="Código QR para la app de autenticación" width="200" height="200" style="background:#fff;padding:8px;border-radius:8px">
         <p class="mut small">¿No puedes escanearlo? Escribe esta clave en la app: <code style="word-break:break-all">${esc(data.totp.secret)}</code></p>
         <form id="mfa-f"><label>Código<input id="mfa-c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
@@ -3003,7 +3003,7 @@ async function viewMembership(seq) {
       <span class="mut small">${p.corporate ? 'Empresas' : p.invite_only ? 'Por invitación' : 'Particulares'}</span>
       <h3>${esc(p.name)}</h3>
       <span class="price" style="margin:4px 0 0">${eur(per === 'year' ? p.price_year : p.price_month)} ${per === 'year' ? 'al año' : 'al mes'}</span>
-      <ul class="small" style="padding-left:18px;margin:10px 0 14px">${planPerks(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <ul class="small" style="padding-inline-start:18px;margin:10px 0 14px">${planPerks(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       ${mine ? '' : `<button class="btn${p.invite_only ? ' ghost' : ''}" data-join="${esc(p.id)}" style="margin-top:auto">${p.invite_only ? 'Solicitar invitación' : 'Hacerme miembro'}</button>`}
     </div></div>`).join('')}</div>
     <div id="joinbox" style="margin-top:24px"></div>`;
