@@ -587,7 +587,7 @@ async function viewCategory(cats) {
 // guardado con fecha, y baja con un clic. Los socios (hoteles, agencias…) solo comparten su enlace ?socio=CÓDIGO:
 // ven cuántas personas se han apuntado, nunca sus datos.
 const WL_CONSENT_V = 'lista-espera-v1 (16-12-2026)';
-const WL_INT = [['villas', 'Villas'], ['hoteles', 'Hoteles'], ['barcos', 'Barcos y yates'], ['restaurantes', 'Restaurantes'], ['noche', 'Mesas VIP'], ['eventos', 'Eventos'], ['chofer', 'Chófer y coches'], ['jet', 'Vuelos privados'], ['bienestar', 'Bienestar y spa'], ['seguridad', 'Seguridad privada'], ['actividades', 'Actividades']];
+const WL_INT = [['jet', 'Vuelos privados'], ['barcos', 'Barcos y yates'], ['villas', 'Villas'], ['hoteles', 'Hoteles'], ['noche', 'Mesas VIP'], ['restaurantes', 'Restaurantes'], ['chofer', 'Chófer y coches'], ['bienestar', 'Bienestar y spa'], ['actividades', 'Actividades'], ['seguridad', 'Seguridad privada'], ['eventos', 'Eventos']];
 async function viewWaitlist() {
   let code = null; try { code = localStorage.getItem('vc_socio'); } catch (e) { /* sin almacenamiento */ }
   const [partner, spots] = await Promise.all([code ? sb.rpc('partner_name', { p_code: code }).then(r => r.data).catch(() => null) : null,
