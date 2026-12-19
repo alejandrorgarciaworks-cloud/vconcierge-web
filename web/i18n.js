@@ -275,6 +275,7 @@ servicios¦services¦Leistungen¦prestations¦servizi
 sin coste¦free¦kostenlos¦gratuit¦gratis
 Villas¦Villas¦Villen¦Villas¦Ville
 Barcos¦Boats¦Boote¦Bateaux¦Barche
+Reserva como agencia: primero cobra al cliente (propuesta pagada) y solo después paga la mesa o las entradas al establecimiento. Si el cliente cancela antes de pagar, V Concierge no habrá adelantado nada.¦Agency booking: first charge the client (paid proposal) and only then pay the venue for the table or tickets. If the client cancels before paying, V Concierge won't have advanced anything.¦Buchung als Agentur: zuerst beim Kunden kassieren (bezahltes Angebot) und erst danach den Tisch oder die Tickets beim Betrieb bezahlen. Storniert der Kunde vor der Zahlung, hat V Concierge nichts vorgestreckt.¦Réservation en tant qu'agence : encaissez d'abord le client (proposition payée), puis seulement ensuite payez la table ou les billets à l'établissement. Si le client annule avant de payer, V Concierge n'aura rien avancé.¦Prenotazione come agenzia: prima incassa dal cliente (proposta pagata) e solo dopo paga il tavolo o i biglietti al locale. Se il cliente annulla prima di pagare, V Concierge non avrà anticipato nulla.
 Yates y barcos¦Yachts and boats¦Yachten und Boote¦Yachts et bateaux¦Yacht e barche
 Mesas VIP¦VIP tables¦VIP-Tische¦Tables VIP¦Tavoli VIP
 Restaurantes¦Restaurants¦Restaurants¦Restaurants¦Ristoranti

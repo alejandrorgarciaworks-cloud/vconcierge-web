@@ -1235,7 +1235,7 @@ async function viewRequest(id, seq) {
     ${p.client_comment ? `<p class="note"><b>Comentario del cliente:</b> ${esc(p.client_comment)}</p>` : ''}
     ${p.trip_id ? `<p><a class="btn sm" href="#/viaje/${esc(p.trip_id)}">Ver el viaje</a></p>` : ''}</details>`;
   let html = `<p><a href="${back}">← Volver</a></p><span class="mut">Solicitud ${esc(r.ref)}</span><h1>Viaje a medida</h1>${st(r.status, RST)}
-    <details class="box" style="margin:16px 0"><summary style="cursor:pointer">Lo que pediste</summary><p style="white-space:pre-line">${esc(r.summary)}</p></details>`;
+    <details class="box" style="margin:16px 0"><summary style="cursor:pointer">Lo que pediste</summary><p style="white-space:pre-line">${esc(r.summary)}</p></details>${mgr ? agRule(r) : ''}`;
   if (!mgr) {
     const ob = r.client_id === S.user.id ? await offersBlock(r) : { html: '', bind: () => {} };
     if (seq !== renderSeq) return;
@@ -2468,7 +2468,7 @@ async function viewAdmin(tab, seq) {
     const TR = await loadTiers(reqs.map(r => r.client_id));
     if (seq !== renderSeq) return;
     app.innerHTML = head + `<p class="mut small">Orden de atención: V Black, V Privé y V Corporate, V Select y, después, clientes sin suscripción. Dentro de cada grupo, lo urgente y lo más antiguo primero.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
-      <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p><p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.kind)}</p>
+      <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p>${agRule(r)}<p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''} · ${esc(r.kind)}</p>
       <p><a class="btn ghost sm" href="#/solicitud/${esc(r.id)}">Propuesta y viaje</a></p>
       <form class="grid2" data-rq="${esc(r.id)}"><label>Estado<select name="status">${Object.entries(RST).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Precio final (€)<input name="final_price" type="number" step="0.01" value="${esc(r.final_price ?? '')}"></label>
@@ -2690,6 +2690,8 @@ const TABLE_BUDGET = ['Hasta 1.000 €', 'De 1.000 a 3.000 €', 'De 3.000 a 6.0
 // ===== Reserva en canales propios del proveedor (16 dic 2026, decisión del usuario) =====
 // agent: el cliente no sale de V Concierge; su concierge reserva como agencia con nuestra referencia.
 // code: el cliente reserva en la web oficial con el enlace y el código de afiliado de V Concierge (queda registrado para la liquidación).
+// 19 dic: en las reservas como agencia (mesas VIP y entradas de sitios que solo venden en su web) se cobra antes al cliente
+const agRule = r => r?.payload?.modo === 'agencia' ? `<p class="note small"><b>${'Reserva como agencia: primero cobra al cliente (propuesta pagada) y solo después paga la mesa o las entradas al establecimiento. Si el cliente cancela antes de pagar, V Concierge no habrá adelantado nada.'}</b></p>` : '';
 function extBooking(s, isEvent) {
   const bf = $(isEvent ? '#tf' : '#bf'); if (!bf) return;
   bf.hidden = true;
@@ -4452,7 +4454,7 @@ async function viewConciergePortal(tab, seq) {
     const TR = await loadTiers(reqs.map(r => r.client_id));
     if (seq !== renderSeq) return;
     app.innerHTML = head + `<p class="mut small">Orden de atención: V Black, V Privé y V Corporate, V Select y, después, clientes sin suscripción.</p>` + (reqs.length ? reqOrder(reqs, TR).map(r => `<details class="box" style="margin-bottom:12px"><summary class="row" style="cursor:pointer"><b>${esc(r.ref)}</b> ${st(r.status, RST)}${reqTag(r, TR)} <span>${esc(r.name)}</span><span class="mut small">${esc(fdt(r.created_at))}</span></summary>
-      <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p><p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''}</p>
+      <p style="white-space:pre-line;margin-top:12px">${esc(r.summary)}</p>${agRule(r)}<p class="mut small">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''}</p>
       <p><a class="btn ghost sm" href="#/solicitud/${esc(r.id)}">Propuesta y viaje</a></p>
       <form class="grid2" data-rq="${esc(r.id)}"><label>Estado<select name="status">${Object.entries(RST).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Precio final (€)<input name="final_price" type="number" step="0.01" value="${esc(r.final_price ?? '')}"></label>
