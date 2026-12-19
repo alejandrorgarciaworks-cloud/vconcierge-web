@@ -5,3 +5,5 @@
 -- y disparador phone_cc en profiles, company_clients, concierges (phone, whatsapp), employees (phone,
 -- emergency_phone), job_applications, opportunities (contact_phone), organization_private, requests,
 -- sales_reps y service_arrival (contact_phone).
+-- 19 dic (2): migración «telefono_reservas_con_codigo_de_pais»: también bookings.client_phone.
+-- Se corrigió antes el único teléfono de prueba sin código (perfil y reserva → +34 633 888 669).
