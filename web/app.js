@@ -43,6 +43,42 @@ const galHtml = (s, cat) => {
 // Enlace guardado por un administrador o RRHH: solo https, http, mailto o rutas de la propia web
 const safeHref = u => { const v = String(u || '').trim(); return /^(https?:\/\/|mailto:|#\/|\/(?!\/))/i.test(v) ? v : '#'; };
 const toast = (t, bad) => { const el = $('#toast'); el.textContent = t; el.style.borderColor = bad ? 'var(--bad)' : ''; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 4200); };
+// 19 dic: todos los teléfonos llevan el código del país (+34…), para poder contactar con cualquier cliente.
+// No se deja guardar ni enviar un teléfono sin código; «0034…» se convierte en «+34…».
+const PHONE_MSG = 'Pon el código del país delante del teléfono (por ejemplo, +34 para España). Lo necesitamos para poder contactarte.';
+const isTel = el => el instanceof HTMLInputElement && el.type === 'tel';
+const phoneOk = v => { const d = String(v || '').replace(/[\s().\-\/]/g, ''); return !d || /^\+[1-9]\d{7,14}$/.test(d); };
+const phoneCheck = (el, show) => {
+  if (/^\s*00[1-9]/.test(el.value)) el.value = el.value.replace(/^\s*00/, '+');
+  const ok = phoneOk(el.value);
+  el.setCustomValidity(ok ? '' : tx(PHONE_MSG));
+  let h = el.parentElement?.querySelector(':scope > .tel-hint');
+  if (!ok && show) { if (!h) { h = document.createElement('span'); h.className = 'tel-hint err small'; h.style.display = 'block'; h.textContent = PHONE_MSG; el.insertAdjacentElement('afterend', h); } }
+  else if (ok) h?.remove();
+  return ok;
+};
+const phonePrep = root => (root.querySelectorAll ? root : document).querySelectorAll('input[type=tel]').forEach(el => {
+  if (el.dataset.telok) return; el.dataset.telok = '1';
+  if (!el.placeholder) el.placeholder = '+34 600 000 000';
+  el.setAttribute('inputmode', 'tel'); el.autocomplete = el.autocomplete || 'tel';
+  phoneCheck(el, false);
+});
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && phonePrep(n)))).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('input', e => { if (isTel(e.target)) phoneCheck(e.target, e.target.parentElement?.querySelector(':scope > .tel-hint')); }, true);
+document.addEventListener('invalid', e => { if (isTel(e.target)) phoneCheck(e.target, true); }, true);
+document.addEventListener('blur', e => { if (isTel(e.target)) phoneCheck(e.target, true); }, true);
+const phoneBlock = (scope, e) => {
+  const bad = [...scope.querySelectorAll('input[type=tel]')].filter(el => !el.disabled && !phoneCheck(el, true));
+  if (!bad.length) return false;
+  e.preventDefault(); e.stopImmediatePropagation(); bad[0].focus(); toast(PHONE_MSG, true); return true;
+};
+document.addEventListener('submit', e => { if (e.target instanceof HTMLFormElement) phoneBlock(e.target, e); }, true);
+// Botones que guardan sin formulario: se frenan si en su misma caja hay un teléfono sin código
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button.btn:not(.ghost), button[type=submit]'); if (!b || b.closest('form')) return;
+  const box = b.closest('.box, dialog, .modal, details'); if (box) phoneBlock(box, e);
+}, true);
+phonePrep(document);
 // Aviso con un botón (p. ej. «Deshacer»); dura 10 segundos
 const toastAct = (t, label, fn) => {
   const el = $('#toast'); el.textContent = ''; el.style.borderColor = '';
@@ -3992,7 +4028,7 @@ async function viewJobs(token, seq) {
       <label id="jb-area-l">Área que te interesa<select id="jb-area">${JAREAS.map(a => `<option>${esc(a)}</option>`).join('')}</select></label>
       <div class="grid2"><label>Nombre y apellidos<input id="jb-name" required maxlength="120" autocomplete="name"></label>
       <label>Email<input id="jb-mail" type="email" required maxlength="160" autocomplete="email"></label>
-      <label>Teléfono<input id="jb-tel" maxlength="40" autocomplete="tel"></label>
+      <label>Teléfono<input id="jb-tel" type="tel" maxlength="40" autocomplete="tel"></label>
       <label>Ciudad donde vives<input id="jb-city" maxlength="80"></label>
       <label>Idiomas<input id="jb-lang" maxlength="120" placeholder="Español, inglés…"></label>
       <label>LinkedIn <span class="mut small">(opcional)</span><input id="jb-in" type="url" maxlength="300" placeholder="https://"></label></div>
@@ -4193,8 +4229,8 @@ async function viewConciergeJoin(seq) {
     <h2>Tus datos</h2>
     <div class="grid2"><label>Nombre visible para los clientes<input id="cj-name" required maxlength="120" value="${esc(c.name || S.profile?.full_name || '')}"></label>
     <label>Email profesional<input id="cj-mail" type="email" required value="${esc(c.email || S.user.email)}"></label>
-    <label>Teléfono<input id="cj-tel" required maxlength="40" value="${esc(c.phone || '')}"></label>
-    <label>WhatsApp <span class="mut small">(opcional)</span><input id="cj-wa" maxlength="40" value="${esc(c.whatsapp || '')}"></label></div>
+    <label>Teléfono<input id="cj-tel" type="tel" required maxlength="40" value="${esc(c.phone || '')}"></label>
+    <label>WhatsApp <span class="mut small">(opcional)</span><input id="cj-wa" type="tel" maxlength="40" value="${esc(c.whatsapp || '')}"></label></div>
     <h2>Tu ciudad</h2>
     <label>Ciudad donde trabajas<select id="cj-dest">${open.map(d => `<option value="${esc(d.id)}"${c.destination_id === d.id ? ' selected' : ''}>${esc(d.name)}${d.country ? ' · ' + esc(d.country) : ''}${d.active ? '' : ' (próximamente)'}</option>`).join('')}<option value=""${me && !c.destination_id ? ' selected' : ''}>Otra ciudad (la propongo)</option></select></label>
     <div class="grid2" id="cj-new"><label>Ciudad<input id="cj-city" maxlength="60"></label><label>País<input id="cj-country" maxlength="60" value="${esc(c.country || '')}"></label></div>
