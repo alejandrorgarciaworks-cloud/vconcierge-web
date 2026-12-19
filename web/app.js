@@ -2166,7 +2166,7 @@ async function viewPanel(tab, arg, seq) {
   } else if (tab === 'empresa') {
     const priv = await q(sb.from('organization_private').select('*').eq('org_id', org.id).maybeSingle());
     if (seq !== renderSeq) return;
-    app.innerHTML = head + orgForm(org, priv || {}) + `<p class="mut small">Comisión de V Concierge: ${priv?.commission_pct != null ? Number(priv.commission_pct) + ' %' : 'la de cada categoría (20 % por defecto)'}. Cobros: ${priv?.stripe_charges_enabled ? 'Stripe conectado' : 'pendiente de conectar Stripe'}.</p>`;
+    app.innerHTML = head + orgForm(org, priv || {}) + `<p class="mut small">Comisión de V Concierge: ${priv?.commission_pct != null ? Number(priv.commission_pct) + ' %' : 'la de su categoría'}. Cobros: ${priv?.stripe_charges_enabled ? 'Stripe conectado' : 'pendiente de conectar Stripe'}.</p>`;
     $('#of').onsubmit = async ev => { ev.preventDefault(); try { await saveOrg(org.id); toast('Datos guardados'); await loadUser(); render(); } catch (e) { fail(e); } };
   }
 }
@@ -2496,9 +2496,9 @@ async function viewAdmin(tab, seq) {
         <td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-com="${esc(o.id)}" value="${esc(p.commission_pct ?? '')}" placeholder="20" aria-label="Comisión de ${esc(o.trade_name)}"></td>
         <td><input type="number" min="0" max="30" step="0.5" style="width:90px" data-rap="${esc(o.id)}" value="${esc(p.rappel_pct ?? '')}" placeholder="1–3" title="Vacío: escala 1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €. Un % fijo solo como excepción pactada." aria-label="Rappel de ${esc(o.trade_name)}"></td>
         <td class="n">${o.status !== 'active' ? `<button class="btn sm" data-os="${esc(o.id)}" data-v="active">Aprobar</button>` : `<button class="btn bad sm" data-os="${esc(o.id)}" data-v="suspended">Suspender</button>`}</td></tr>`; }).join('')}
-      </tbody></table></div><p class="mut small">La comisión vacía usa la de cada categoría (20 % por defecto). Rappel anual: vacío = escala estándar sobre las ventas netas del año (sin IVA ni devoluciones): 1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €. Un % fijo (por ejemplo 5 %) solo como excepción pactada; si la empresa tiene un contrato firmado con escala de rappel, manda la escala del contrato. Se guardan al salir del campo.</p>
+      </tbody></table></div><p class="mut small">La comisión vacía usa la de cada categoría (por defecto: vuelos privados 5 %; restaurantes y tiendas 10 %; barcos, villas, hoteles, mesas VIP, coches, chófer y seguridad 15 %; bienestar y actividades 20 %). Rappel anual: vacío = escala estándar sobre las ventas netas del año (sin IVA ni devoluciones): 1 % desde 50.000 €, 2 % desde 150.000 € y 3 % desde 300.000 €. Un % fijo (por ejemplo 5 %) solo como excepción pactada; si la empresa tiene un contrato firmado con escala de rappel, manda la escala del contrato. Se guardan al salir del campo.</p>
       <h2 style="margin-top:28px">Comisión por servicio</h2>
-      <p class="mut small">Prioridad: comisión del servicio → comisión del proveedor → comisión de la categoría (20 %). Vacío = hereda. Solo afecta a reservas nuevas.</p>
+      <p class="mut small">Prioridad: comisión del servicio → comisión del proveedor → comisión de la categoría. Vacío = hereda. Solo afecta a reservas nuevas.</p>
       ${svcs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Proveedor</th><th>Categoría</th><th>Hereda</th><th>Comisión %</th></tr></thead><tbody>
       ${svcs.map(v => { const op = privs.find(x => x.org_id === v.provider_id)?.commission_pct; const inh = op != null ? Number(op) : 20; return `<tr><td>${esc(v.title_es)}</td><td>${esc(orgs.find(o => o.id === v.provider_id)?.trade_name)}</td><td>${esc(v.category_id)}</td><td>${esc(inh)} %${op != null ? ' (proveedor)' : ''}</td>
         <td><input type="number" min="0" max="60" step="0.5" style="width:90px" data-scom="${esc(v.id)}" value="${esc(v.commission_pct ?? '')}" placeholder="${esc(inh)}" aria-label="Comisión de ${esc(v.title_es)}"></td></tr>`; }).join('')}
