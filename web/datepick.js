@@ -124,11 +124,15 @@
   // ---------- calendario ----------
   function calHtml() {
     const loc = lang(), el = cur, first = new Date(st.y, st.m, 1, 12), today = ymd(new Date()), tmw = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ymd(d); })();
-    const mn = lim(el, 'min')?.d, mx = lim(el, 'max')?.d;
     // Mes y año con desplegables (16 dic): para fechas lejanas (nacimiento, caducidad) sin pasar mes a mes.
-    const nowY = new Date().getFullYear();
-    const future = mn && +mn.slice(0, 4) >= nowY && !mx; // fechas de viaje y reservas: año en curso y dos más (17 dic)
-    const yMin = mn ? +mn.slice(0, 4) : nowY - 110, yMax = mx ? +mx.slice(0, 4) : future ? Math.max(nowY + 2, yMin, st.y) : nowY + 15;
+    const nowY = new Date().getFullYear(), kind = el.dataset.dp || '';
+    const mn = lim(el, 'min')?.d;
+    let mx = lim(el, 'max')?.d;
+    // 19 dic: todos los calendarios de «desde / hasta» llegan como mucho al año en curso + 2 (hoy, 2028).
+    // Solo la fecha de nacimiento y la caducidad de documentos tienen otro rango.
+    if (kind !== 'birth' && kind !== 'expiry') { const cap = `${nowY + 2}-12-31`; if (!mx || mx > cap) mx = cap; }
+    const yMin = mn ? +mn.slice(0, 4) : kind === 'birth' ? nowY - 110 : nowY - 5; // con min explícito (nacimiento, carné) se respeta
+    const yMax = kind === 'expiry' && !mx ? nowY + 15 : Math.max(mx ? +mx.slice(0, 4) : nowY + 2, yMin);
     const years = []; for (let y = yMax; y >= yMin; y--) years.push(y);
     if (!(mx && +mx.slice(0, 4) <= nowY)) years.reverse(); // nacimiento: del año actual hacia atrás; el resto, en orden
     const months = [...Array(12)].map((_, i) => new Date(2024, i, 1, 12).toLocaleDateString(loc, { month: 'long' }));

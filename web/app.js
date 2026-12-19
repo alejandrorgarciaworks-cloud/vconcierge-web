@@ -1536,7 +1536,7 @@ function docsBox(b, ctx) {
     if (client && open && (!d || d.status === 'rejected' || (d.status === 'pending' && k !== 'contract'))) {
       if (['id', 'license', 'boat_license'].includes(k)) body += `<form class="form bdf" data-k="${k}" style="max-width:none"><div class="row" style="align-items:flex-end">
         <label style="flex:1;min-width:200px">${d ? 'Subir otra vez' : 'Subir foto o PDF'}<input type="file" accept="image/*,application/pdf" required></label>
-        ${k === 'license' ? '<label>Fecha de expedición<input type="date" required></label>' : ''}<button class="btn sm" style="margin-bottom:14px">Enviar</button></div></form>`;
+        ${k === 'license' ? '<label>Fecha de expedición<input type="date" required data-dp="issued" min="1940-01-01" max="${today()}"></label>' : ''}<button class="btn sm" style="margin-bottom:14px">Enviar</button></div></form>`;
       if (k === 'guest_list') body += `<form class="form bdg" style="max-width:none"><p class="mut small">La ley española obliga a los alojamientos a registrar a todos los huéspedes (Real Decreto 933/2021). Los datos van cifrados y solo los ven el alojamiento y V Concierge, que los comunican al Ministerio del Interior. Los menores de edad no necesitan documento, pero sí el parentesco con el adulto que les acompaña.</p><div class="gl">${((d?.data.guests) || [{}]).map(g => guestRow(g)).join('')}</div>
         <div class="row"><button class="btn ghost sm" type="button" data-gadd>Añadir huésped</button><button class="btn sm">Guardar lista</button></div></form>`;
       if (k === 'contract') body += `<p class="small">Fírmalo con la firma electrónica: lo lees, firmas con el dedo o el ratón y confirmas con tu contraseña. Recibes el contrato firmado en PDF.</p><button type="button" class="btn sm bdc-go">Firmar el contrato</button>`;
@@ -3392,7 +3392,7 @@ async function viewPlanner(seq) {
     ${up.length ? `<h2>Próximos</h2><div class="pcards">${up.map(cardP).join('')}</div>` : ''}
     <details class="box" style="margin:18px 0"${plans.length ? '' : ' open'}><summary style="cursor:pointer"><b>Nuevo viaje</b></summary>
       <form id="pl-new" class="grid2" style="margin-top:14px"><label style="grid-column:1/-1">Nombre del viaje<input id="pl-t" required maxlength="120" placeholder="Por ejemplo: Ibiza en familia"></label>
-        <label>Desde<input id="pl-a" type="date" required value="${esc(today())}"></label><label>Hasta<input id="pl-b" type="date" required value="${esc(today())}"></label>
+        <label>Desde<input id="pl-a" type="date" required min="${esc(today())}" value="${esc(today())}"></label><label>Hasta<input id="pl-b" type="date" required min="${esc(today())}" value="${esc(today())}"></label>
         <div style="grid-column:1/-1"><button class="btn">Crear viaje</button> <span class="mut small">Hasta 15 días. Después puedes añadir días o semanas desde el viaje.</span></div></form></details>
     ${past.length ? `<h2>Anteriores</h2><div class="pcards">${past.map(cardP).join('')}</div>` : ''}
     ${!plans.length && !sug ? '<p class="note">Aún no tienes viajes. Crea uno con las fechas de tu estancia.</p>' : ''}`;
@@ -4655,7 +4655,7 @@ async function viewCompany(tab, seq) {
         <h3 class="small mut" style="margin:16px 0 8px">Documento de identidad</h3>
         <div class="grid2"><label>Tipo de documento<select id="cc-dt"><option value="">—</option><option value="dni">DNI</option><option value="nie">NIE</option><option value="pasaporte">Pasaporte</option><option value="otro">Otro documento oficial</option></select></label>
           <label>Número de documento<input id="cc-dn" maxlength="30" autocomplete="off" spellcheck="false"></label>
-          <label>País de expedición<input id="cc-dc" maxlength="60"></label><label>Fecha de caducidad<input id="cc-de" type="date"></label></div>
+          <label>País de expedición<input id="cc-dc" maxlength="60"></label><label>Fecha de caducidad<input id="cc-de" type="date" data-dp="expiry"></label></div>
         <h3 class="small mut" style="margin:16px 0 8px">Estancia y referencia</h3>
         <div class="grid2"><label>Tu referencia (n.º de reserva o expediente)<input id="cc-r" maxlength="60"></label><label>N.º de habitación o suite<input id="cc-h" maxlength="20"></label>
           <label>Llegada<input id="cc-sf" type="date"></label><label>Salida<input id="cc-st" type="date"></label>
