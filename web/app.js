@@ -5,6 +5,7 @@ import { createClient } from './vendor/supabase-js-2.49.4.mjs';
 import { SUPABASE_URL, SUPABASE_KEY, DESTINATION, CONTACT } from './config.js';
 import { LANGS, LOCALE, startI18n, initialLang, saveLang, getLang, t as tx } from './i18n.js';
 import { qrSvg } from './qr.js';
+import { DEMO, PERSONAS, demoClient, demoBar, startDemo, exitDemo, DEMO_MSG } from './demo.js';
 startI18n(initialLang());
 
 // Enlaces de los emails de Supabase (recuperar contraseña, confirmar cuenta): se leen antes de que
@@ -14,7 +15,8 @@ const RECOVERY = /(^|[#&?])type=recovery(&|$)/.test(START);
 const LINK_ERROR = /error_description=/.test(START);
 // Avisos de Supabase en el enlace (p. ej. cambio de email: «Confirmation link accepted. Please proceed to confirm link sent to the other email»)
 const LINK_MSG = (() => { const m = START.match(/(?:^|[#&?])message=([^&]*)/); try { return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : ''; } catch (e) { return m ? m[1] : ''; } })();
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Modo demostración (19 dic): con #/demo la página usa una base de datos de mentira en memoria y lee lo público sin sesión.
+const sb = DEMO ? demoClient(createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'vc-demo-anon' } })) : createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $('#app');
@@ -556,7 +558,8 @@ const routes = [
   [/^#\/verificar(?:\/([\w-]+))?$/, viewVerify],
   [/^#\/lo-que-necesites$/, viewBlack],
   [/^#\/planes(?:\/([\w-]+))?$/, viewPlans],
-  [/^#\/plan\/([\w-]+)$/, viewCuratedPlan]];
+  [/^#\/plan\/([\w-]+)$/, viewCuratedPlan],
+  [/^#\/demo$/, viewDemo]];
 
 let renderSeq = 0;
 async function render() {
@@ -1022,6 +1025,7 @@ async function agSend(text) {
   AG.msgs.push({ role: 'user', content: text }); AG.busy = true; agSave(); agRender();
   try {
     const { data } = await sb.auth.getSession();
+    if (DEMO) throw new Error(DEMO_MSG);
     const r = await fetch(`${SUPABASE_URL}/functions/v1/travel-agent`, { method: 'POST',
       headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
       body: JSON.stringify({ lang: getLang(), messages: AG.msgs.filter(m => !m.sys).map(m => ({ role: m.role, content: m.content })) }) });
@@ -1753,6 +1757,7 @@ async function downloadBookingPdf(b, btn) {
   btn.disabled = true;
   try {
     const { data } = await sb.auth.getSession();
+    if (DEMO) throw new Error(DEMO_MSG);
     const r = await fetch(`${SUPABASE_URL}/functions/v1/booking-pdf`, { method: 'POST',
       headers: { Authorization: `Bearer ${data.session?.access_token || ''}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ booking_id: b.id, lang: getLang() }) });
@@ -5369,6 +5374,7 @@ async function downloadInvoicePdf(inv, btn) {
   if (btn) btn.disabled = true;
   try {
     const { data } = await sb.auth.getSession();
+    if (DEMO) throw new Error(DEMO_MSG);
     const r = await fetch(`${SUPABASE_URL}/functions/v1/invoice-pdf`, { method: 'POST',
       headers: { Authorization: `Bearer ${data.session?.access_token || ''}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ invoice_id: inv.id }) });
@@ -7093,6 +7099,7 @@ function subscribeLive() {
     .subscribe();
 }
 async function boot() {
+  demoBar();
   // Enlace de invitación con el nombre de la empresa (/h/<nombre>), por si llega aquí sin pasar por /h/index.html
   const hm = location.pathname.match(/^\/h\/([\w-]{1,80})\/?$/);
   if (hm) {
@@ -7158,5 +7165,14 @@ async function boot() {
   await render();
   if (openChat && S.user) setTimeout(() => { try { CH.open || chatOpen(); } catch (e) { console.warn(e); } }, 600);
   if (openConc) setTimeout(() => { openConcierge().catch(e => console.warn(e)); }, 600);
+}
+// Página de entrada de la demostración: se elige con qué perfil se enseña la plataforma
+function viewDemo() {
+  app.innerHTML = `<section style="max-width:760px"><p class="eyebrow">Demostración</p><h1>Así funciona V Concierge</h1>
+    <p class="mut">Elige un perfil para enseñar la plataforma. Todo lo que aparece son datos de ejemplo: las reservas, los clientes y los cambios se quedan solo en este navegador y se borran al salir. No se cobra nada, no se envían correos y los usuarios reales no ven nada de lo que hagas.</p>
+    <div class="grid" style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:20px 0">${PERSONAS.map(p => `<button type="button" class="box" data-demo="${p.key}" style="text-align:left;cursor:pointer"><b>${esc(p.label)}</b><br><span class="mut small">${esc(p.desc)}</span></button>`).join('')}</div>
+    ${DEMO ? '<p><button type="button" class="btn ghost" id="demo-out">Salir de la demostración</button></p>' : ''}</section>`;
+  $$('[data-demo]').forEach(b => b.onclick = () => startDemo(b.dataset.demo));
+  $('#demo-out') && ($('#demo-out').onclick = exitDemo);
 }
 boot();
