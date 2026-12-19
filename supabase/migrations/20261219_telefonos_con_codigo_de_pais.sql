@@ -1,0 +1,7 @@
+-- 19 dic 2026: todo teléfono que se guarde (nuevo o cambiado) lleva el código del país (+34…).
+-- «0034…» se convierte en «+34…». Los ya guardados sin código no se tocan hasta que se editen.
+-- bookings.client_phone no lleva la regla: es copia del perfil del cliente y no debe frenar una reserva.
+-- Aplicada en Supabase como migración «telefonos_con_codigo_de_pais»: función private.phone_cc_check(cols…)
+-- y disparador phone_cc en profiles, company_clients, concierges (phone, whatsapp), employees (phone,
+-- emergency_phone), job_applications, opportunities (contact_phone), organization_private, requests,
+-- sales_reps y service_arrival (contact_phone).
