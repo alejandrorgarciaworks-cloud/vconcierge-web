@@ -1239,7 +1239,7 @@ async function viewRequest(id, seq) {
     ${p.client_comment ? `<p class="note"><b>Comentario del cliente:</b> ${esc(p.client_comment)}</p>` : ''}
     ${p.trip_id ? `<p><a class="btn sm" href="#/viaje/${esc(p.trip_id)}">Ver el viaje</a></p>` : ''}</details>`;
   let html = `<p><a href="${back}">← Volver</a></p><span class="mut">Solicitud ${esc(r.ref)}</span><h1>Viaje a medida</h1>${st(r.status, RST)}
-    <details class="box" style="margin:16px 0"><summary style="cursor:pointer">Lo que pediste</summary><p style="white-space:pre-line">${esc(r.summary)}</p></details>${mgr ? agRule(r) : ''}`;
+    <details class="box" style="margin:16px 0"><summary style="cursor:pointer">Lo que pediste</summary><p style="white-space:pre-line">${esc(r.summary)}</p></details>${mgr ? agRule(r) + agPayBox(r) : agLock(r)}`;
   if (!mgr) {
     const ob = r.client_id === S.user.id ? await offersBlock(r) : { html: '', bind: () => {} };
     if (seq !== renderSeq) return;
@@ -1291,6 +1291,7 @@ async function viewRequest(id, seq) {
   } else if (!accepted) html += `<p><button class="btn" id="pe-new">${last ? 'Nueva versión a partir de la última' : 'Preparar la propuesta'}</button></p>`;
   html += props.filter(p => p.status !== 'draft').map((p, i) => verBox(p, i === 0)).join('');
   app.innerHTML = html;
+  $('#ag-pay')?.addEventListener('click', async e => { e.target.disabled = true; try { await q(sb.rpc('agency_start_payment', { p_request: r.id })); toast('Pago al establecimiento iniciado: el cliente ya no puede cancelar'); render(); } catch (er) { fail(er); e.target.disabled = false; } });
   $('#pe-new')?.addEventListener('click', () => {
     S.propEd = { req: id, id: null, title: last?.title || '', intro: last?.intro || '', fee: last?.fee || 0, valid_until: '', items: last ? its(last.id).map(i => ({ kind: i.kind, service_id: i.service_id, title: i.title, description: i.description, starts_at: toLocal(i.starts_at), ends_at: toLocal(i.ends_at), guests: i.guests, quantity: i.quantity, unit_price: i.unit_price })) : [] };
     render();
@@ -1390,6 +1391,7 @@ async function viewTrip(id, seq) {
   app.innerHTML = `<p><a href="${mine ? '#/mis-reservas' : '#/admin/solicitudes'}">← Volver</a></p><span class="mut"><span>${cart ? 'Carrito' : 'Viaje'}</span> ${esc(t.ref)}</span><h1>${isPlan ? esc(t.title.replace(/^Plan · /, '')) : cart ? 'Mi carrito' : esc(t.title)}</h1>${st(t.status === 'paid' ? 'paid' : t.status === 'cancelled' ? 'cancelled' : t.status === 'pending' ? 'requested' : 'awaiting_payment', { paid: TRST.paid, cancelled: TRST.cancelled, awaiting_payment: TRST.awaiting_payment, requested: TRST.pending })}
     ${t.starts_on ? `<p class="mut">${esc(fdate(t.starts_on))}${t.ends_on && t.ends_on !== t.starts_on ? ' – ' + esc(fdate(t.ends_on)) : ''}</p>` : ''}
     ${paidMsg ? '<p class="note">Estamos confirmando tu pago. Puede tardar unos segundos.</p>' : ''}
+    ${mine && bks.some(b => b.cancel_locked_at && b.status === 'paid') ? `<p class="note"><b>${AG_LOCK}</b></p>` : ''}
     ${planFixHTML(rescueBlocks)}
     ${cart && t.hold_status === 'held' ? `<p class="note"><span>Importe retenido en tu tarjeta, sin cobrar:</span> <b>${eur(t.hold_total)}</b>. <span>Se cobra solo lo que confirme cada proveedor; lo que no confirme se libera.</span></p>` : ''}
     ${cart && t.hold_status === 'failed' && t.status !== 'paid' ? '<p class="note">Lo que espera la confirmación del proveedor no se ha retenido en tu tarjeta: te avisaremos cuando confirme para que lo pagues.</p>' : ''}
@@ -1728,7 +1730,7 @@ const refundOptsHtml = (r, two) => `<div style="margin:8px 0">
 const offerUndo = id => toastAct('Reserva cancelada. ¿Ha sido un error?', 'Deshacer', () => undoCancel(id));
 const bookActCell = (b, who) => {
   const out = [];
-  if (['requested', 'awaiting_payment'].includes(b.status) || (who === 'company' && b.status === 'paid' && new Date(b.starts_at) > new Date())) out.push(`<button class="btn ghost sm bad" data-bx="${esc(b.id)}" data-paid="${b.paid_at ? 1 : ''}">${who === 'provider' && b.status === 'requested' ? 'Rechazar' : 'Cancelar'}</button>`);
+  if (['requested', 'awaiting_payment'].includes(b.status) || (who === 'company' && b.status === 'paid' && !b.cancel_locked_at && new Date(b.starts_at) > new Date())) out.push(`<button class="btn ghost sm bad" data-bx="${esc(b.id)}" data-paid="${b.paid_at ? 1 : ''}">${who === 'provider' && b.status === 'requested' ? 'Rechazar' : 'Cancelar'}</button>`);
   if (b.status === 'cancelled') out.push(`<button class="btn ghost sm" data-bu="${esc(b.id)}">Deshacer</button>`);
   return `<td class="n">${out.join(' ')}</td>`;
 };
@@ -1817,14 +1819,15 @@ async function viewBooking(id, seq) {
   if (prov && b.status === 'awaiting_payment') acts.push(['cancelled', 'Cancelar', 'bad']);
   if (prov && b.status === 'paid' && new Date(b.starts_at) <= new Date()) acts.push(['completed', 'Marcar como completada', '']);
   const future = new Date(b.starts_at) > new Date();
-  if (compM && !prov && ['requested', 'awaiting_payment', 'paid'].includes(b.status) && future) acts.push(['cancelled', 'Cancelar reserva', 'bad']);
-  else if (mine && !prov && ['requested', 'awaiting_payment', 'paid'].includes(b.status) && future) acts.push(['cancelled', 'Cancelar mi reserva', 'bad']);
+  if (compM && !prov && !b.cancel_locked_at && ['requested', 'awaiting_payment', 'paid'].includes(b.status) && future) acts.push(['cancelled', 'Cancelar reserva', 'bad']);
+  else if (mine && !prov && !b.cancel_locked_at && ['requested', 'awaiting_payment', 'paid'].includes(b.status) && future) acts.push(['cancelled', 'Cancelar mi reserva', 'bad']);
   const cardDue = Math.max(0, Number(b.refund_amount || 0) - Number(b.credit_used || 0));
   const back = prov ? '#/panel/reservas' : compM ? '#/empresa/reservas' : adm && !mine ? '#/admin/reservas' : '#/mis-reservas';
   app.innerHTML = `<p><a href="${back}">← Volver</a></p>
   <div class="cols"><div>
     <span class="mut">Reserva ${esc(b.ref)}</span><h1>${esc(tl(svc) || 'Servicio')}</h1>
     <p class="row" style="gap:12px;align-items:center">${st(b.status, BST)}<button type="button" class="btn ghost sm" id="bk-pdf">Descargar PDF</button>${['ar', 'he', 'zh', 'ja', 'ko'].includes(getLang()) ? '<span class="mut small">El PDF se descarga en inglés.</span>' : ''}</p>
+    ${b.cancel_locked_at && (mine || compM) && ['paid', 'completed'].includes(b.status) ? `<p class="note"><b>${AG_LOCK}</b></p>` : ''}
     ${b.trip_id ? `<p class="note"><span>Esta reserva forma parte de un viaje a medida y se paga con el viaje.</span> <a href="#/viaje/${esc(b.trip_id)}">Ver el viaje</a></p>` : ''}
     ${b.status === 'awaiting_payment' && mine && due > 0 && !b.trip_id ? `<div class="box" style="margin-bottom:18px"><h3 style="margin-top:0">Reserva confirmada: falta el pago</h3>
       ${svc?.exclusive && new Date(b.starts_at) - Date.now() < 30 * 864e5 ? `<p class="note"><span>Para asegurar la plaza es necesario realizar el pago lo antes posible. Hasta que no se paga, la plaza sigue libre: si otro cliente paga antes, podrías perder la reserva.</span></p>` : ''}
@@ -2697,6 +2700,12 @@ const TABLE_BUDGET = ['Hasta 1.000 €', 'De 1.000 a 3.000 €', 'De 3.000 a 6.0
 // code: el cliente reserva en la web oficial con el enlace y el código de afiliado de V Concierge (queda registrado para la liquidación).
 // 19 dic: en las reservas como agencia (mesas VIP y entradas de sitios que solo venden en su web) se cobra antes al cliente
 const agRule = r => r?.payload?.modo === 'agencia' ? `<p class="note small"><b>${'Reserva como agencia: primero cobra al cliente (propuesta pagada) y solo después paga la mesa o las entradas al establecimiento. Si el cliente cancela antes de pagar, V Concierge no habrá adelantado nada.'}</b></p>` : '';
+// 19 dic: al empezar a pagar al establecimiento se bloquea la cancelación del cliente (lo comprueba también la base de datos)
+const AG_LOCK = 'Estamos procesando tu solicitud. En cuanto tu mesa o tus entradas estén confirmadas, te llegarán todos los datos de tu reserva y los códigos QR para presentarlos en la puerta. Desde este momento la reserva ya no se puede cancelar.';
+const agLock = r => r?.agency_paying_at ? `<p class="note"><b>${AG_LOCK}</b></p>` : '';
+const agPayBox = r => r?.payload?.modo !== 'agencia' ? '' : r.agency_paying_at
+  ? `<p class="note small"><span>Pago al establecimiento en curso desde el</span> ${esc(fdt(r.agency_paying_at))}. <span>El cliente ya no puede cancelar.</span></p>`
+  : `<div class="box" style="margin:12px 0"><p class="small" style="margin-top:0">Cuando el cliente haya pagado la propuesta, pulsa aquí antes de pagar la mesa o las entradas. Desde ese momento el cliente ya no podrá cancelar y verá que su reserva se está procesando.</p><button type="button" class="btn sm" id="ag-pay">Empezar a pagar al establecimiento</button></div>`;
 function extBooking(s, isEvent) {
   const bf = $(isEvent ? '#tf' : '#bf'); if (!bf) return;
   bf.hidden = true;

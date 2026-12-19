@@ -1,0 +1,7 @@
+-- Aplicada el 19 dic 2026 (migración «agencia_bloqueo_cancelacion»).
+-- Reservas como agencia (mesas VIP y entradas que el local solo vende en su web):
+-- - bookings.cancel_locked_at y requests.agency_paying_at;
+-- - función agency_start_payment(p_request): solo el concierge asignado o la plataforma; exige propuesta aceptada
+--   y todas las reservas del viaje pagadas; marca la solicitud y bloquea la cancelación de esas reservas;
+-- - set_booking_status: el cliente y la empresa no pueden cancelar una reserva con cancel_locked_at
+--   («Tu solicitud se está procesando con el establecimiento…»). La plataforma sí puede.
